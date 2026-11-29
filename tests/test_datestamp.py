@@ -148,3 +148,8 @@ def test_datestamp_svadf_collapse_never_before_origination():
             if not ep.ongoing:
                 assert ep.end is not None
                 assert ep.end > ep.start
+
+
+def test_psy_ds_rule2_is_the_share_of_the_sample():
+    assert psy_ds(100) == 5
+    assert psy_ds(100, rule=2) == pytest.approx(np.log(100) / 100)

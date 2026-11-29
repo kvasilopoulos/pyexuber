@@ -10,15 +10,18 @@ def psy_minw(n: int) -> int:
     return int(np.floor((0.01 + 1.8 / np.sqrt(n)) * n))
 
 
-def psy_ds(n: int, rule: int = 1, delta: float = 1.0) -> int:
-    """Minimum duration for a datestamp() episode. rule=1: delta*log(n);
-    rule=2: delta*log(n)/n."""
+def psy_ds(n: int, rule: int = 1, delta: float = 1.0) -> int | float:
+    """Minimum duration for a datestamp() episode. rule=1: delta*log(n)
+    observations, rounded, the value for min_duration; rule=2: the same
+    minimum as a share of the sample, delta*log(n)/n, not rounded (a rounded
+    share is 0 for every n)."""
     if rule not in (1, 2):
         raise ValueError("rule must be 1 or 2")
     if delta <= 0:
         raise ValueError("delta must be positive")
-    value = delta * np.log(n) if rule == 1 else delta * np.log(n) / n
-    return int(np.round(value))
+    if rule == 2:
+        return float(delta * np.log(n) / n)
+    return int(np.round(delta * np.log(n)))
 
 
 def _to_2d_array(data) -> tuple[np.ndarray, list[str] | None]:

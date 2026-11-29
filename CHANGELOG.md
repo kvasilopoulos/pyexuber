@@ -3,6 +3,7 @@
 ## Unreleased
 
 - `monitor_quantile(boundary="bootstrap")` implements Algorithm 1 of Wu, Shi and Wu (2025) for the whole QPWY or QPSY path. It resamples the centred first differences, cumulates them, recomputes the statistic path and takes the quantile of the path maxima. It corrects most of the oversizing of the asymptotic boundary away from the median. Each replicate costs a full statistic path, so QPSY is slow with the IRLS solver. The result has a new `boundary_type` field, and the asymptotic caveat warning now points to the bootstrap.
+- `psy_ds(n, rule=2)` rounded the share `delta * log(n) / n` to an integer, so it returned 0 for every `n`. It now returns the share as a float. `rule=1` is unchanged.
 
 ## 0.1.0 (2026-10-05)
 
