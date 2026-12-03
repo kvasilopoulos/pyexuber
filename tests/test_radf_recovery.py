@@ -81,6 +81,28 @@ def test_recovery_dates_multiseries_independent():
     assert np.isnan(res.f_r[1])
 
 
+def test_recovery_dates_min_duration_skips_short_run():
+    n_minw = 12
+    bsadf = np.zeros((n_minw, 1))
+    bsadf[1:3, 0] = 3.0  # a 2-period noise run
+    bsadf[5:10, 0] = 3.0  # a 5-period episode
+    cv = np.tile([1.0, 1.0, 1.0], (n_minw, 1))
+    res0 = _recovery_dates_from_bsadf(bsadf, cv, minw=5, lag=0, n=17, sig_lvl=95)
+    res3 = _recovery_dates_from_bsadf(bsadf, cv, minw=5, lag=0, n=17, sig_lvl=95, min_duration=3)
+
+    assert res0.f_r[0] == 17 - 1 - (1 + 5)
+    assert res0.f_c[0] == 17 - 1 - (3 + 5)
+    assert res3.f_r[0] == 17 - 1 - (5 + 5)
+    assert res3.f_c[0] == 17 - 1 - (10 + 5)
+
+
+def test_recovery_dates_min_duration_longer_than_every_run():
+    bsadf, cv = _up_then_down(n_minw=8, up_at=2, down_at=5)
+    res = _recovery_dates_from_bsadf(bsadf, cv, minw=5, lag=0, n=13, sig_lvl=95, min_duration=4)
+    assert not res.detected[0]
+    assert np.isnan(res.f_r[0])
+
+
 # radf_recovery()/radf_recovery_cv(): need the C++ extension (radf()),
 # only pass where it's built -- see module docstring.
 
@@ -88,6 +110,8 @@ def test_recovery_dates_multiseries_independent():
 def test_radf_recovery_cv_shape():
     cv = radf_recovery_cv(n=100, minw=20, nrep=50, seed=1)
     assert cv.bsadf_cv.shape == (80, 3)
+    assert cv.gsadf_cv.shape == (3,)
+    assert np.all(cv.gsadf_cv >= cv.bsadf_cv[-1] - 1e-8)
     assert cv.minw == 20
     assert cv.n == 100
     assert cv.iter == 50
@@ -101,6 +125,16 @@ def test_radf_recovery_runs_end_to_end():
     assert out.detected.dtype == bool
     assert out.censored.dtype == bool
     assert out.n == 100
+
+
+def test_radf_recovery_warns_only_for_literal_rule():
+    import warnings
+
+    rng = np.random.default_rng(1)
+    y = np.cumsum(rng.normal(size=100))
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        radf_recovery(y, minw=20, nrep=20, seed=1, min_duration=5)
 
 
 def test_radf_recovery_rejects_bad_sig_lvl():

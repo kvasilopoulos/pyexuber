@@ -3,6 +3,7 @@
 ## Unreleased
 
 - `monitor_quantile(boundary="bootstrap")` implements Algorithm 1 of Wu, Shi and Wu (2025) for the whole QPWY or QPSY path. It resamples the centred first differences, cumulates them, recomputes the statistic path and takes the quantile of the path maxima. It corrects most of the oversizing of the asymptotic boundary away from the median. Each replicate costs a full statistic path, so QPSY is slow with the IRLS solver. The result has a new `boundary_type` field, and the asymptotic caveat warning now points to the bootstrap.
+- `radf_recovery()` dates a series only when the GSADF of the reversed series exceeds its critical value, now returned by `radf_recovery_cv()` as `gsadf_cv`. The date-by-date boundary alone is crossed by about 29% of random walks at n = 100, and the gate brings the false-detection rate back to the nominal level. The new `min_duration` argument is the minimum duration of Phillips and Shi (eq. 5-6). With the default 0, `f_c` is biased late by short noise runs and the caveat warning is issued; `min_duration=psy_ds(n)` removes most of the bias. Ports exuber's change.
 - `psy_ds(n, rule=2)` rounded the share `delta * log(n) / n` to an integer, so it returned 0 for every `n`. It now returns the share as a float. `rule=1` is unchanged.
 
 ## 0.1.0 (2026-10-05)

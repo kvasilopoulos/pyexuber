@@ -1,11 +1,11 @@
 """Dating of crisis origination and market recovery by reverse regression
 (Phillips & Shi 2014). Ported from exuber's R/radf_recovery.R. The
 methodology and validation record are in docs/dating-and-root-inference.md
-in the umbrella repo. It ships with the same caveats as in R. The recovery
-date f_r validates well, but the crisis origination date f_c and the false
-detection rate under H0 are noisier and not fully resolved. See the
-docstring of radf_recovery() and the section "Reverse-regression recovery
-dating" in docs/dating-and-root-inference.md.
+in the umbrella repo. As in R, a series is dated only when the GSADF of the
+reversed series rejects, and min_duration skips short runs of exceedances.
+With min_duration=0 the crisis origination date f_c is biased late by short
+noise runs; see the docstring of radf_recovery() and the section
+"Reverse-regression recovery dating" in docs/dating-and-root-inference.md.
 
 Indexing note. The outputs of dating_pdc(), dating_hls(), dating_hlw() and
 dating_knp() are 1-indexed, but f_c and f_r of radf_recovery() are 0-indexed
@@ -20,19 +20,21 @@ import numpy as np
 
 from exuber._unroot import unroot
 from exuber.cv import PCNT
-from exuber.datestamp import SIG_IDX
+from exuber.datestamp import SIG_IDX, _stamp
 from exuber.radf import _to_2d_array, psy_minw, radf
 
 # -- Reverse-regression recovery dating (Phillips & Shi 2014) ---------------
 
 _RECOVERY_CAVEAT = (
-    "Experimental. f_c and the overall false-detection rate are exploratory "
-    "pending further validation; see radf_recovery()'s docstring."
+    "With min_duration=0, f_c follows the literal crossing rule and is biased "
+    "late by short noise runs; min_duration=psy_ds(n) removes most of the bias. "
+    "See radf_recovery()'s docstring."
 )
 
 
 @dataclass
 class RadfRecoveryCv:
+    gsadf_cv: np.ndarray  # (3,), 90%/95%/99% of the reverse GSADF
     bsadf_cv: np.ndarray  # (n_minw, 3), columns 90%/95%/99%
     minw: int
     n: int
@@ -42,7 +44,7 @@ class RadfRecoveryCv:
 
 def _radf_recovery_mc(
     n: int, minw: int | None = None, nrep: int = 1000, seed: int | None = None, lag: int = 0
-) -> tuple[np.ndarray, int]:
+) -> tuple[np.ndarray, np.ndarray, int]:
     from . import _core  # lazy: see radf.py's radf() for why
 
     minw = minw if minw is not None else psy_minw(n)
@@ -50,12 +52,14 @@ def _radf_recovery_mc(
     n_minw = n - minw - lag
 
     badf = np.empty((n_minw, nrep))
+    gsadf = np.empty(nrep)
     for i in range(nrep):
         y = np.cumsum(rng.normal(size=n))[::-1]  # reversed null path (see the module docstring)
         yxmat = unroot(y, lag=lag)
         result = _core.radf_stat(yxmat, minw, lag)
         badf[:, i] = result[:n_minw]
-    return badf, minw
+        gsadf[i] = result[n_minw + 2]
+    return badf, gsadf, minw
 
 
 def radf_recovery_cv(
@@ -69,9 +73,10 @@ def radf_recovery_cv(
     reusing radf_mc_cv()'s forward critical values would be a mismatched
     boundary, not an approximation of known quality.
     """
-    badf, minw = _radf_recovery_mc(n, minw, nrep, seed, lag)
+    badf, gsadf, minw = _radf_recovery_mc(n, minw, nrep, seed, lag)
     bsadf_cv = np.quantile(np.maximum.accumulate(badf, axis=0), PCNT, axis=1).T
-    return RadfRecoveryCv(bsadf_cv=bsadf_cv, minw=minw, n=n, iter=nrep, lag=lag)
+    gsadf_cv = np.quantile(gsadf, PCNT)
+    return RadfRecoveryCv(gsadf_cv=gsadf_cv, bsadf_cv=bsadf_cv, minw=minw, n=n, iter=nrep, lag=lag)
 
 
 @dataclass
@@ -95,6 +100,7 @@ def _recovery_dates_from_bsadf(
     n: int,
     sig_lvl: int = 95,
     series_names: list[str] | None = None,
+    min_duration: int = 0,
 ) -> RadfRecoveryResult:
     """Phillips & Shi (2014) eq. 8-9 crossing rule, operating on an
     already-computed reverse-time bsadf array (kept separate from
@@ -102,10 +108,11 @@ def _recovery_dates_from_bsadf(
     or the C++ extension, in the same way that datestamp() operates on a
     pre-computed RadfResult or RadfCv).
 
-    Locates the first up-crossing of the reversal-calibrated boundary
-    (market recovery, f_r) then the next down-crossing, searched only
-    after the up-crossing (crisis origination in the original series,
-    f_c). By construction f_c <= f_r whenever both are identified and
+    Locates the first run of exceedances of the reversal-calibrated
+    boundary that lasts at least min_duration periods. Its start is the
+    market recovery date f_r, and the down-crossing that ends it is the
+    crisis origination date f_c in the original series. The GSADF gate is
+    applied by the caller. By construction f_c <= f_r whenever both are identified and
     uncensored. Positions are 0-indexed into the original
     (non-reversed) series, matching datestamp()'s Episode convention.
     """
@@ -123,19 +130,18 @@ def _recovery_dates_from_bsadf(
 
     for j in range(nc):
         exceed = bsadf_rev[:, j] > bsadf_cv[:, sidx]
-        exceed_idx = np.where(exceed)[0]
-        if len(exceed_idx) == 0:
+        runs = _stamp(np.flatnonzero(exceed))
+        run = next((r for r in runs if r[1] - r[0] >= max(min_duration, 1)), None)
+        if run is None:
             continue
         detected[j] = True
-        g_e = exceed_idx[0]
+        g_e, g_c = run
         rev_pos_e = g_e + zadj
         f_r[j] = n - 1 - rev_pos_e
 
-        not_exceed_after = np.where(~exceed[g_e:])[0]
-        if len(not_exceed_after) == 0:
+        if g_c >= n_minw:
             censored[j] = True
             continue
-        g_c = g_e + not_exceed_after[0]
         rev_pos_c = min(g_c + zadj, n - 1)
         f_c[j] = n - 1 - rev_pos_c
 
@@ -152,6 +158,7 @@ def radf_recovery(
     nrep: int = 1000,
     sig_lvl: int = 95,
     seed: int | None = None,
+    min_duration: int = 0,
 ) -> RadfRecoveryResult:
     """Reverse-regression dating of crisis origination and market recovery
     (Phillips & Shi 2014). Reverses the series, runs radf()'s existing
@@ -161,18 +168,30 @@ def radf_recovery(
     the original series, f_c), then maps both back to the original time
     index. f_c <= f_r always, by construction, when both are identified.
 
-    Caveats (validation status, see docs/dating-and-root-inference.md's
-    "Reverse-regression recovery dating" for the full numbers): f_r
-    validates well against synthetic collapse-then-recovery data. f_c
-    shows a materially larger residual bias. The empirical false-detection
-    rate under a pure random-walk null is around 29% at n=100, minw=20 and
-    95%, which is higher than comparable forward-test numbers elsewhere in
-    this package. Treat f_c and the overall detection rate as exploratory
-    until they are validated further.
+    A series is dated only when the GSADF of the reversed series exceeds
+    its critical value. The date-by-date boundary is pointwise, so a random
+    walk crosses it somewhere in about 29% of samples at n=100 and 95%, the
+    same rate as the forward boundary. The gate brings that back to the
+    nominal level, as datestamp() does for series that do not reject.
+
+    min_duration is the minimum duration L_T of Phillips & Shi (eq. 5-6).
+    Runs of exceedances shorter than it are skipped. The default 0 applies
+    eq. 8-9 literally, and psy_ds(n) gives the usual choice, log(T) rounded.
+
+    Caveats (validation status 2026-12-03, numbers in
+    docs/dating-and-root-inference.md): on synthetic collapse-then-recovery
+    data f_r has a bias of a few observations. With min_duration=0, f_c is
+    biased late by about 14 observations, because a short noise run in the
+    recovery segment counts as the first up-crossing. With
+    min_duration=psy_ds(n) the mean bias of f_c is under two observations.
+    The caveat is issued as a UserWarning only for min_duration=0.
     """
     if sig_lvl not in SIG_IDX:
         raise ValueError("sig_lvl must be one of 90, 95, 99")
-    warnings.warn(_RECOVERY_CAVEAT, stacklevel=2)
+    if min_duration < 0:
+        raise ValueError("min_duration must be non-negative")
+    if min_duration == 0:
+        warnings.warn(_RECOVERY_CAVEAT, stacklevel=2)
 
     x, columns = _to_2d_array(data)
     n = x.shape[0]
@@ -182,6 +201,16 @@ def radf_recovery(
     rev_fit = radf(x_rev, minw=minw, lag=lag)
     cv = radf_recovery_cv(n=n, minw=minw, nrep=nrep, seed=seed, lag=lag)
 
+    # without a rejection over the whole reversed sample the crossings are chance
+    rejects = rev_fit.gsadf > cv.gsadf_cv[SIG_IDX[sig_lvl]]
+    bsadf_rev = np.where(rejects, rev_fit.bsadf, -np.inf)
     return _recovery_dates_from_bsadf(
-        rev_fit.bsadf, cv.bsadf_cv, minw=minw, lag=lag, n=n, sig_lvl=sig_lvl, series_names=columns
+        bsadf_rev,
+        cv.bsadf_cv,
+        minw=minw,
+        lag=lag,
+        n=n,
+        sig_lvl=sig_lvl,
+        series_names=columns,
+        min_duration=min_duration,
     )
