@@ -108,7 +108,7 @@ def test_datestamp_svadf_detects_origination_and_collapse():
     # orig_thresh, 2.0 clears it; -2.0 later clears (goes below) coll_thresh.
     badf_path = [-1] * 5 + [2] * 5 + [-2] * 10
     result = _make_svadf_result(badf_path)
-    with pytest.warns(UserWarning, match="non-peer-reviewed preprint"):
+    with pytest.warns(UserWarning, match="has not been peer reviewed"):
         out = datestamp(result, option="svadf")
 
     assert list(out.keys()) == ["x"]

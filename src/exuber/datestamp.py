@@ -9,8 +9,9 @@ pipeline. The `nonrejected` field and the peak "Signal" (positive or
 negative) field of the R version are not ported. We deferred them on
 purpose, because RadfResult does not yet keep the raw price or level series.
 
-`option="svadf"` (Sarkar & Wells 2026, arXiv:2604.12062, a preprint that has
-not been peer reviewed) is a structurally different dating rule. We fold it
+`option="svadf"` (Sarkar & Wells 2026, Frontiers of Mathematical Finance 10,
+whose asymptotic theory is in a companion paper that has not been peer
+reviewed) is a structurally different dating rule. We fold it
 in the way R's `datestamp.radf_obj()` does (see R/radf-methods.R and
 R/svadf.R). It reuses the `badf` sequence of `radf()` directly, so no `cv` is
 needed, and it compares that sequence with two closed-form thresholds that
@@ -31,8 +32,9 @@ from exuber.radf import RadfResult
 SIG_IDX = {90: 0, 95: 1, 99: 2}
 
 SVADF_CAVEAT = (
-    "datestamp(option='svadf'): Sarkar & Wells (2026) is a non-peer-reviewed "
-    "preprint, a different bar than every other method in this package."
+    "datestamp(option='svadf'): the theory behind Sarkar & Wells (2026) is in "
+    "a companion paper that has not been peer reviewed, a lower bar than every "
+    "other method in this package."
 )
 
 
