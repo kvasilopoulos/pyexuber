@@ -179,6 +179,14 @@ def datestamp(
 
         series_tstat = tstat_seq[:, j]
         series_cv = _cv_curve(cv_seq, j)[:, sidx]
+        # Monte Carlo curves are simulated without a lag, so they run `lag` rows longer than
+        # the BSADF/BADF sequence of a lag-`lag` regression: drop their first rows, which
+        # lines both up by position in the series, as R's augment_join() does.
+        if len(series_cv) < len(series_tstat):
+            raise ValueError(
+                f"critical value curve has {len(series_cv)} rows, the statistic {len(series_tstat)}"
+            )
+        series_cv = series_cv[len(series_cv) - len(series_tstat) :]
         exceed = np.where(series_tstat > series_cv)[0]
 
         episodes = []

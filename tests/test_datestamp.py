@@ -153,3 +153,24 @@ def test_datestamp_svadf_collapse_never_before_origination():
 def test_psy_ds_rule2_is_the_share_of_the_sample():
     assert psy_ds(100) == 5
     assert psy_ds(100, rule=2) == pytest.approx(np.log(100) / 100)
+
+
+def test_datestamp_lines_a_monte_carlo_curve_up_with_a_lagged_regression():
+    # an explosive stretch at the end of a random walk, tested with lag 1: the Monte Carlo
+    # curve (simulated without a lag) is one row longer than the BSADF sequence
+    from dataclasses import replace
+
+    from exuber.cv import radf_mc_cv
+    from exuber.radf import radf
+
+    rng = np.random.default_rng(1)
+    y = np.cumsum(rng.normal(size=80))
+    y = np.concatenate([y, (abs(y[-1]) + 5) * 1.08 ** np.arange(1, 21) + rng.normal(size=20)])
+    res = radf(y[:, None], lag=1)
+    cv = radf_mc_cv(len(y), nrep=200, seed=1)
+    assert len(cv.bsadf_cv) == len(res.bsadf) + 1
+
+    out = datestamp(res, cv)
+    trimmed = replace(cv, badf_cv=cv.badf_cv[1:], bsadf_cv=cv.bsadf_cv[1:])
+    assert out == datestamp(res, trimmed)  # the same as trimming by hand
+    assert out["series1"][-1].ongoing
