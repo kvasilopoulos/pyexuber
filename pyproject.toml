@@ -38,9 +38,11 @@ Changelog = "https://github.com/kvasilopoulos/pyexuber/blob/main/CHANGELOG.md"
 [project.optional-dependencies]
 pandas = ["pandas>=1.4"]
 polars = ["polars>=0.20"]
+plot = ["matplotlib>=3.6", "pandas>=1.4"]
 
 [dependency-groups]
 dev = [
+    "matplotlib>=3.6",
     "pandas>=1.4",
     "pytest>=8.0",
     "ruff>=0.8",
