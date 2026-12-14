@@ -13,6 +13,7 @@ from typing import TYPE_CHECKING
 
 import numpy as np
 
+from exuber import _print as p
 from exuber.cv import RadfCv, RadfSbCv
 from exuber.datestamp import SIG_IDX, _cv_overall
 from exuber.radf import RadfResult
@@ -35,6 +36,22 @@ class Diagnostics:
     sig_lvl: int
     method: str
     panel: bool
+
+    def __repr__(self) -> str:
+        head = p.rule(f"Diagnostics (option = {self.option})", self.method)
+        verdict = [
+            " Cannot reject H0" if s is None else f" Rejects H0 at the {s} significance level"
+            for s in self.sig
+        ]
+        if self.panel:
+            return p.show(head, verdict[0])
+        # positive and negative keep the series order, split by dummy
+        pos, neg = iter(self.positive), iter(self.negative)
+        nm = [next(pos) if d else next(neg) for d in self.dummy]
+        pad = max(8, *map(len, nm))
+        return p.show(head, "\n".join(
+            f"{n}:{' ' * (pad - len(n))}{v}" for n, v in zip(nm, verdict, strict=True)
+        ))
 
 
 def _check(result: RadfResult, cv: RadfCv | RadfSbCv) -> None:

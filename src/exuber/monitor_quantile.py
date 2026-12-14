@@ -40,6 +40,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
+from exuber import _print as p
 from exuber._monitor_common import _assert_sig_lvl, _quantile_narm
 from exuber.quantile_test import _quantile_check_density, _quantile_regression_fit
 from exuber.radf import _to_2d_array, psy_minw
@@ -140,6 +141,18 @@ class MonitorQuantileResult:
     type: str = "qpwy"
     series_names: list[str] | None = None
     boundary_type: str = "asymptotic"
+
+    def __repr__(self) -> str:
+        head = p.rule(
+            f"monitor_quantile ({self.type.upper()}, n = {self.n}, minw = {self.minw}, "
+            f"tau = {p.pct(self.tau)}, sig_lvl = {p.pct(self.sig_lvl)}%, "
+            f"{self.boundary_type} boundary)"
+        )
+        nm = p.names(self.series_names, len(self.alarm))
+        return p.show(head, p.table({
+            "series": nm, "alarm": self.alarm,
+            "delta": np.round(self.delta, 3), "boundary": np.round(self.boundary, 3),
+        }))
 
 
 def monitor_quantile(

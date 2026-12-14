@@ -36,6 +36,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
+from exuber import _print as p
 from exuber._hls_common import _hls_prefix_sums, _hls_segment_coef, _hls_segment_ssr
 from exuber.radf import _to_2d_array
 
@@ -124,6 +125,19 @@ class DatingKnpResult:
     omit: bool
     n: int
     breaks: int = 2
+
+    def __repr__(self) -> str:
+        # one row per series and bubble; a single bubble is stored as (nc,)
+        o, c, d = (np.atleast_2d(a) for a in (self.origination, self.collapse, self.delta))
+        nb, nc = o.shape
+        head = p.rule(f"dating_knp (n = {self.n}, trim = {p.pct(self.trim)}, "
+                      f"omit = {str(self.omit).upper()}, breaks = {self.breaks})")
+        return p.show(head, p.table({
+            "series": np.repeat(p.names(self.series_names, nc), nb),
+            "bubble": np.tile(np.arange(1, nb + 1), nc),
+            "origination": o.ravel(order="F"), "collapse": c.ravel(order="F"),
+            "delta": d.ravel(order="F"),
+        }))
 
 
 def dating_knp(data, trim: float = 0.05, omit: bool = True, breaks: int = 2) -> DatingKnpResult:

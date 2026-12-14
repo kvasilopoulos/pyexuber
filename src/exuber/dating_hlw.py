@@ -26,6 +26,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
+from exuber import _print as p
 from exuber._hls_common import _hls_fit_series
 from exuber.cv import radf_wb_cv
 from exuber.datestamp import Episode, datestamp
@@ -128,6 +129,17 @@ class DatingHlwResult:
     trim: float
     minw: int
     n: int
+
+    def __repr__(self) -> str:
+        # R prints each series' windows with print.data.frame()'s default gap of 1
+        blocks = [
+            f"{name}:\n" + p.table({
+                f: np.array([getattr(e, f) for e in eps], dtype=int if f == "model" else float)
+                for f in ("model", "origination", "collapse", "recovery")
+            }, gap=1)
+            for name, eps in self.episodes.items()
+        ]
+        return p.show(p.rule(f"dating_hlw (n = {self.n}, trim = {p.pct(self.trim)})"), *blocks)
 
 
 def dating_hlw(

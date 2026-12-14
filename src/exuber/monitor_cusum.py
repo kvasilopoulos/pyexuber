@@ -17,6 +17,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
+from exuber import _print as p
 from exuber._monitor_common import _HB_K_GRID, _HB_N_GRID, _sig_lvl_to_beta, _training_window
 from exuber.radf import _to_2d_array
 
@@ -110,6 +111,13 @@ class MonitorCusumResult:
     n: int
     b_alpha: float
     series_names: list[str] | None = None
+
+    def __repr__(self) -> str:
+        head = p.rule(
+            f"monitor_cusum (T* = {self.t_star} / {self.n}, b_alpha = {p.pct(self.b_alpha)})"
+        )
+        nm = p.names(self.series_names, len(self.alarm))
+        return p.show(head, p.table({"series": nm, "alarm": self.alarm}))
 
 
 def monitor_cusum(

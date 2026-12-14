@@ -18,6 +18,8 @@ from dataclasses import dataclass
 
 import numpy as np
 
+from exuber import _print as p
+
 
 def _coexplosive_stat_aligned(
     y: np.ndarray, xreg: np.ndarray
@@ -71,6 +73,15 @@ class CobubbleTestResult:
     reject: bool
     sig_lvl: int
     nboot: int
+
+    def __repr__(self) -> str:
+        s, cv, pv = (p.fmt_num([v])[0] for v in (self.S, self.cv, self.p_value))
+        verdict = "rejected" if self.reject else "not rejected"
+        return p.show(
+            p.rule(f"cobubble_test (lag = {self.lag}, nboot = {self.nboot})"),
+            f"S = {s}, cv({self.sig_lvl}%) = {cv}, p-value = {pv}\n"
+            f"Co-explosivity {verdict} at the {p.pct(100 - self.sig_lvl)}% level.",
+        )
 
 
 def cobubble_test(

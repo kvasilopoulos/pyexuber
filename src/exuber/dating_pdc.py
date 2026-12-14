@@ -16,6 +16,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
+from exuber import _print as p
 from exuber.radf import _to_2d_array
 
 # -- Sequential sample-splitting bubble dating (PDC 2021 / KS 2023) ---------
@@ -122,6 +123,15 @@ class DatingPdcResult:
     series_names: list[str] | None
     regimes: int
     type: str
+    n: int
+
+    def __repr__(self) -> str:
+        head = p.rule(f"dating_pdc (n = {self.n}, regimes = {self.regimes}, type = {self.type})")
+        cols = {"series": p.names(self.series_names, len(self.origination)),
+                "origination": self.origination, "collapse": self.collapse}
+        if self.recovery is not None:
+            cols["recovery"] = self.recovery
+        return p.show(head, p.table(cols))
 
 
 def dating_pdc(
@@ -193,5 +203,5 @@ def dating_pdc(
 
     return DatingPdcResult(
         origination=origination, collapse=collapse, recovery=recovery,
-        series_names=names, regimes=regimes, type=type,
+        series_names=names, regimes=regimes, type=type, n=x.shape[0],
     )

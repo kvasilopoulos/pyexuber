@@ -34,6 +34,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
+from exuber import _print as p
 from exuber._hls_common import _hls_fit_series
 from exuber.radf import _to_2d_array
 
@@ -48,6 +49,16 @@ class DatingHlsResult:
     series_names: list[str] | None
     trim: float
     n: int
+
+    def __repr__(self) -> str:
+        return p.show(
+            p.rule(f"dating_hls (n = {self.n}, trim = {p.pct(self.trim)})"),
+            p.table({
+                "series": p.names(self.series_names, len(self.model)), "model": self.model,
+                "origination": self.origination, "collapse": self.collapse,
+                "recovery": self.recovery,
+            }),
+        )
 
 
 def dating_hls(data, trim: float = 0.05) -> DatingHlsResult:

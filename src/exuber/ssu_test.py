@@ -10,6 +10,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
+from exuber import _print as p
 from exuber.radf import _to_2d_array, psy_minw
 
 _SSU_LEVELS = (90, 95, 99)
@@ -160,6 +161,17 @@ class SsuTestResult:
     union_stat: np.ndarray | None = None
     union_crit: float | None = None
     union_detected: np.ndarray | None = None
+
+    def __repr__(self) -> str:
+        head = p.rule(f"ssu_test ({self.type.upper()}, n = {self.n}, minw = {self.minw}, "
+                      f"sig_lvl = {p.pct(self.sig_lvl)}%, crit = {p.pct(self.crit)})")
+        cols = {"series": p.names(self.series_names, len(self.sadf)), "sadf": self.sadf,
+                "detected": self.detected}
+        if self.union_stat is None:
+            return p.show(head, p.table(cols))
+        assert self.union_crit is not None  # set together with union_stat
+        cols |= {"union": self.union_stat, "union_detected": self.union_detected}
+        return p.show(head, p.table(cols) + f"\nunion critical value: {p.pct(self.union_crit)}")
 
 
 def ssu_test(

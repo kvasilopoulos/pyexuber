@@ -2,6 +2,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
+from exuber import _print as p
 from exuber._unroot import unroot
 
 
@@ -54,6 +55,14 @@ class RadfResult:
     # radf_tt() only: (n, nc) transformed position, 0-based, whose statistic each
     # original observation reports. See radf_tt._tt_rows().
     tt_key: np.ndarray | None = None
+
+    def __repr__(self) -> str:
+        nm = p.names(self.series_names, len(self.adf))
+        return p.show(
+            p.rule(f"radf (minw = {self.minw}, lag = {self.lag})"),
+            p.table({"id": nm, "adf": self.adf, "sadf": self.sadf, "gsadf": self.gsadf}),
+            p.table({"gsadf_panel": [self.gsadf_panel]}),
+        )
 
 
 def radf(data, minw: int | None = None, lag: int = 0) -> RadfResult:

@@ -20,6 +20,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
+from exuber import _print as p
 from exuber._monitor_common import _HB_K_GRID, _HB_N_GRID, _sig_lvl_to_beta, _training_window
 from exuber.cv import radf_wb_ps_cv
 from exuber.radf import RadfResult, _to_2d_array, psy_minw, radf
@@ -145,6 +146,17 @@ class MonitorResult:
     s0: float
     series_names: list[str] | None = None
     iter: int | None = None  # bootstrap replications; None for the closed-form boundaries
+
+    def __repr__(self) -> str:
+        # R adds q after s0, past the 80 characters the rule shows, so we leave it out
+        boundary = f"kurozumi, s0 = {p.pct(self.s0)}" if self.s0 > 0 else self.boundary_type
+        head = p.rule(f"monitor (T* = {self.t_star} / {self.n}, minw = {self.minw}, "
+                      f"sig_lvl = {p.pct(self.sig_lvl)}%, boundary = {boundary})")
+        nm = p.names(self.series_names, len(self.alarm))
+        cols = {"series": nm, "alarm": self.alarm}
+        if self.s0 == 0:  # one flat boundary per series; with s0 > 0 it is a path
+            cols["boundary"] = self.boundary
+        return p.show(head, p.table(cols))
 
 
 def monitor(

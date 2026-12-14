@@ -19,6 +19,8 @@ from dataclasses import dataclass
 
 import numpy as np
 
+from exuber import _print as p
+
 
 def _contagion_prefix_sums(
     y: np.ndarray,
@@ -170,6 +172,12 @@ class ContagionRegResult:
     delta2: np.ndarray
     n: int
     S: int
+
+    def __repr__(self) -> str:
+        head = p.rule(f"contagion_reg (n = {self.n}, S = {self.S}, d = {self.d}, "
+                      f"h = {p.pct(round(self.h, 4))})")
+        lo, hi = (p.pct(round(float(f(self.delta2)), 3)) for f in (np.min, np.max))
+        return p.show(head, f"delta_2(r) range: [{lo}, {hi}]")
 
 
 def contagion_reg(

@@ -17,6 +17,7 @@ from statistics import NormalDist
 
 import numpy as np
 
+from exuber import _print as p
 from exuber.datestamp import Episode
 from exuber.radf import _to_2d_array
 
@@ -32,6 +33,15 @@ class RootstampEst:
     doubling_time_ci: tuple[float, float]
     sig_lvl: int
     type: str
+
+    def __repr__(self) -> str:
+        head = p.rule(f"rootstamp (n = {self.n}, sig_lvl = {self.sig_lvl}%, type = {self.type})")
+        return p.show(head, p.table({
+            "rho": [self.rho], "se": [self.se], "t_stat": [self.t_stat],
+            "rho_lower": [self.rho_ci[0]], "rho_upper": [self.rho_ci[1]],
+            "doubling_time": [self.doubling_time],
+            "dt_lower": [self.doubling_time_ci[0]], "dt_upper": [self.doubling_time_ci[1]],
+        }))
 
 
 def rootstamp(y, sig_lvl: int = 95, type: str = "normal") -> RootstampEst:

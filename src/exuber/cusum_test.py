@@ -14,6 +14,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
+from exuber import _print as p
 from exuber.radf import _to_2d_array
 from exuber.ssu_test import ssu_q
 
@@ -56,6 +57,16 @@ class CusumTestResult:
     stat_inf: np.ndarray | None = None
     inf: np.ndarray | None = None
     series_names: list[str] | None = None
+
+    def __repr__(self) -> str:
+        crit = " / ".join(p.pct(c) for c in self.crit)
+        head = p.rule(f"cusum_test ({self.type.upper()}, n = {self.n}, "
+                      f"sig_lvl = {p.pct(self.sig_lvl)}%, crit = {crit})")
+        cols = {"series": p.names(self.series_names, len(self.sup)), "sup": self.sup}
+        if self.inf is not None:
+            cols["inf"] = self.inf
+        cols["detected"] = self.detected
+        return p.show(head, p.table(cols))
 
 
 def cusum_test(data, sig_lvl: float = 95, type: str = "cs") -> CusumTestResult:

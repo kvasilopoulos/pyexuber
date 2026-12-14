@@ -14,11 +14,18 @@ from dataclasses import dataclass
 
 import numpy as np
 
+from exuber import _print as p
 from exuber._lagselect import AdfRes, adf_res, lag_select
 from exuber._unroot import _embed, unroot
 from exuber.radf import _to_2d_array, psy_minw
 
 PCNT = (0.9, 0.95, 0.99)
+_SIG = [90, 95, 99]
+
+
+def _iter_name(method: str) -> str:
+    """R labels Monte Carlo replications nrep and bootstrap ones nboot."""
+    return "nboot" if "Bootstrap" in method else "nrep"
 
 
 @dataclass
@@ -34,6 +41,19 @@ class RadfCv:
     iter: int
     lag: int = 0
     series_names: list[str] | None = None
+
+    def __repr__(self) -> str:
+        adf, sadf, gsadf = (np.asarray(a) for a in (self.adf_cv, self.sadf_cv, self.gsadf_cv))
+        it = _iter_name(self.method)
+        head = p.rule(f"{self.method} (minw = {self.minw}, {it} = {self.iter})")
+        if adf.ndim == 1:  # one set shared by every series (Monte Carlo)
+            return p.show(head, p.table({"sig": _SIG, "adf": adf, "sadf": sadf, "gsadf": gsadf}))
+        nm = p.names(self.series_names, adf.shape[0])
+        # R's tidy() order: every series at 90, then at 95, then at 99
+        return p.show(head, p.table({
+            "id": nm * 3, "sig": np.repeat(_SIG, len(nm)),
+            "adf": adf.T.ravel(), "sadf": sadf.T.ravel(), "gsadf": gsadf.T.ravel(),
+        }))
 
 
 @dataclass
@@ -62,6 +82,12 @@ class RadfSbCv:
     iter: int
     lag: int
     series_names: list[str] | None = None
+
+    def __repr__(self) -> str:
+        head = p.rule(f"{self.method} (minw = {self.minw}, nboot = {self.iter}, lag = {self.lag})")
+        return p.show(head, p.table({
+            "id": ["panel"] * 3, "sig": _SIG, "gsadf_panel": self.gsadf_panel_cv,
+        }))
 
 
 @dataclass

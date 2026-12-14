@@ -18,6 +18,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
+from exuber import _print as p
 from exuber._unroot import unroot
 from exuber.cv import PCNT
 from exuber.datestamp import SIG_IDX, _stamp
@@ -40,6 +41,12 @@ class RadfRecoveryCv:
     n: int
     iter: int
     lag: int = 0
+
+    def __repr__(self) -> str:
+        # R's print of this class fails in tidy(); this is the layout print.radf_cv()
+        # gives a Monte Carlo cv, for the one overall statistic simulated here
+        head = p.rule(f"Monte Carlo (reverse) (minw = {self.minw}, nrep = {self.iter})")
+        return p.show(head, p.table({"sig": [90, 95, 99], "gsadf": self.gsadf_cv}))
 
 
 def _radf_recovery_mc(
@@ -90,6 +97,13 @@ class RadfRecoveryResult:
     minw: int
     lag: int
     n: int
+
+    def __repr__(self) -> str:
+        head = p.rule(f"radf_recovery (n = {self.n}, minw = {self.minw}, level = {self.sig_lvl}%)")
+        return p.show(head, p.table({
+            "series": p.names(self.series_names, len(self.f_c)), "f_c": self.f_c,
+            "f_r": self.f_r, "detected": self.detected, "censored": self.censored,
+        }))
 
 
 def _recovery_dates_from_bsadf(

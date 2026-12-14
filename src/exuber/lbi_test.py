@@ -18,6 +18,7 @@ from statistics import NormalDist
 
 import numpy as np
 
+from exuber import _print as p
 from exuber._monitor_common import _assert_sig_lvl, _training_window
 from exuber.radf import _to_2d_array
 
@@ -30,6 +31,14 @@ class LbiTestResult:
     n: int
     sig_lvl: float
     series_names: list[str] | None = None
+
+    def __repr__(self) -> str:
+        nm = p.names(self.series_names, len(self.stat))
+        return p.show(
+            p.rule(f"lbi_test (n = {self.n}, sig_lvl = {p.pct(self.sig_lvl)}%)"),
+            p.table({"series": nm, "stat": self.stat, "crit": [self.crit] * len(nm),
+                     "detected": self.detected}),
+        )
 
 
 def lbi_test(data, sig_lvl: float = 95) -> LbiTestResult:
@@ -104,6 +113,12 @@ class MonitorLbiResult:
     c_bar: float
     sig_lvl: float
     series_names: list[str] | None = None
+
+    def __repr__(self) -> str:
+        header = (f"monitor_lbi (T* = {self.t_star} / {self.n}, c_bar = {p.pct(self.c_bar)}, "
+                  f"b_alpha = {p.pct(self.boundary)})")
+        nm = p.names(self.series_names, len(self.alarm))
+        return p.show(p.rule(header), p.table({"series": nm, "alarm": self.alarm}))
 
 
 def monitor_lbi(

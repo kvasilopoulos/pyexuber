@@ -25,6 +25,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
+from exuber import _print as p
 from exuber._monitor_common import _assert_sig_lvl, _quantile_narm
 from exuber.radf import _to_2d_array
 
@@ -112,6 +113,14 @@ class QuantileTestResult:
     sig_lvl: float
     iter: int
     series_names: list[str] | None = None
+
+    def __repr__(self) -> str:
+        head = p.rule(f"quantile_test (n = {self.n}, sig_lvl = {p.pct(self.sig_lvl)}%)")
+        return p.show(head, p.table({
+            "series": p.names(self.series_names, len(self.tstat)),
+            "tau": np.round(self.tau, 3), "tstat": self.tstat, "crit": self.crit,
+            "delta": np.round(self.delta, 3), "detected": self.detected,
+        }))
 
 
 def quantile_test(

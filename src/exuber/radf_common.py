@@ -11,7 +11,7 @@ from exuber.cv import PCNT, RadfCv
 from exuber.radf import RadfResult, _to_2d_array, psy_minw, radf
 
 
-@dataclass
+@dataclass(repr=False)
 class RadfCommonResult(RadfResult):
     """RadfResult plus the PCA info radf_common() extracted it from."""
 
@@ -76,7 +76,7 @@ def radf_common(data, minw: int | None = None, r: int = 1) -> RadfCommonResult:
     )
 
 
-@dataclass
+@dataclass(repr=False)
 class RadfCommonCv(RadfCv):
     """RadfCv plus the panel width N its null was simulated at."""
 

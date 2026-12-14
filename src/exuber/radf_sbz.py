@@ -12,6 +12,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
+from exuber import _print as p
 from exuber._kernel_vol import kernel_spot_vol
 from exuber._unroot import unroot
 from exuber.cv import PCNT, RadfCv, _wb_dgp_hlst
@@ -172,6 +173,16 @@ class RadfSbzUnion:
     n: int
     iter: int
     series_names: list[str] | None = None
+
+    def __repr__(self) -> str:
+        return p.show(
+            p.rule(f"radf_sbz_union (minw = {self.minw}, nboot = {self.iter})"),
+            p.table({
+                "series": p.names(self.series_names, len(self.supDF)),
+                "supDF": self.supDF, "supBZ": self.supBZ, "U": self.U,
+                "p_supDF": self.p_supDF, "p_supBZ": self.p_supBZ, "p_U": self.p_U,
+            }),
+        )
 
 
 def radf_sbz_union(
