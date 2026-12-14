@@ -61,6 +61,10 @@ The package contains the following parts.
   - diagnostics() and summary() give a reject or not-reject verdict for each
     series and a table of statistics against critical values
     (diagnostics.py). summary() needs pandas, and diagnostics() does not.
+  - autoplot() and autoplot_datestamp() plot a radf() result and its dated
+    episodes, in the style of exuber's autoplot() methods (plot.py). They
+    need matplotlib and pandas (`pip install pyexuber[plot]`), which are
+    imported when a plot is drawn.
 
 Only the callable functions above are exported here. The return type of each
 one (RadfCv, DatingHlsResult, MonitorResult and so on) is a plain dataclass
@@ -108,6 +112,7 @@ from exuber.lbi_test import lbi_test, monitor_lbi
 from exuber.monitor import monitor
 from exuber.monitor_cusum import monitor_cusum
 from exuber.monitor_quantile import monitor_quantile
+from exuber.plot import autoplot, autoplot_datestamp
 from exuber.quantile_test import quantile_test
 from exuber.radf import psy_ds, psy_minw, radf
 from exuber.radf_common import radf_common, radf_common_cv
@@ -158,4 +163,6 @@ __all__ = [
     "augment_join",
     "diagnostics",
     "summary",
+    "autoplot",
+    "autoplot_datestamp",
 ]
