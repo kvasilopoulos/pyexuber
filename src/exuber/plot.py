@@ -492,10 +492,10 @@ def autoplot_datestamp(
     *,
     data: Any = None,
     style: str = "range",
-    col: str = RISE,
-    col_negative: str = FALL,
+    col: str | None = None,
+    col_negative: str | None = None,
     col_ongoing: str | None = None,
-    col_peak: str | None = INK,
+    col_peak: str | None = "auto",
     linewidth: float | None = None,
     labs: dict[str, str] | None = None,
 ) -> Figure:
@@ -524,14 +524,19 @@ def autoplot_datestamp(
         ``"bar"`` draws plain bars with the peak. ``"heatmap"`` draws one
         cell per date inside an episode, darker the further the statistic is
         above its critical value. The heatmap needs a ``cv``, so it does not
-        work with ``option="svadf"``.
-    col, col_negative : str
-        Colors of an explosive rise (red) and an explosive fall (blue).
+        work with ``option="svadf"``. ``"original"`` is the plot of exuber
+        1.x: plain grey bars in a framed panel, the same grey for rises and
+        falls, with no peak, length or arrow.
+    col, col_negative : str, optional
+        Colors of an explosive rise and an explosive fall. By default red and
+        blue, and grey for both with ``style="original"``.
     col_ongoing : str, optional
         Color of the episodes still running at the end of the sample. By
         default they keep the color of their direction.
     col_peak : str or None
-        Color of the peak marker. ``None`` draws none. A panel has no peak.
+        Color of the peak marker. ``None`` draws none, and ``"auto"`` (the
+        default) is near-black, or none with ``style="original"``. A panel
+        has no peak.
     linewidth : float, optional
         Thickness of the ranges and bars, in points.
     labs : dict, optional
@@ -542,8 +547,13 @@ def autoplot_datestamp(
     -------
     matplotlib.figure.Figure
     """
-    if style not in ("range", "bar", "heatmap"):
-        raise ValueError("style must be 'range', 'bar' or 'heatmap'")
+    if style not in ("range", "bar", "heatmap", "original"):
+        raise ValueError("style must be 'range', 'bar', 'heatmap' or 'original'")
+    original = style == "original"
+    col = col or ("#bfbfbf" if original else RISE)  # grey75, as in exuber 1.x
+    col_negative = col_negative or (col if original else FALL)
+    if col_peak == "auto":
+        col_peak = None if original else INK
     if style == "heatmap" and (cv is None or option == "svadf"):
         raise ValueError(
             "style='heatmap' needs the distance of the statistic from its critical value, "
@@ -596,7 +606,7 @@ def autoplot_datestamp(
     span = xs[last] - xs[first]
     width = float(np.median(np.diff(xs)))
     arrow_len = 0.025 * span
-    lw = linewidth if linewidth is not None else (6.0 if style == "bar" else 4.0)
+    lw = linewidth if linewidth is not None else (4.0 if style == "range" else 6.0)
     fig, ax = plt.subplots(figsize=(9, 0.5 * len(lanes) + 0.9))
     ypos = {nm: len(lanes) - 1 - i for i, nm in enumerate(lanes)}
 
@@ -619,7 +629,8 @@ def autoplot_datestamp(
 
     for nm in lanes:
         y = ypos[nm]
-        ax.axhline(y, color=GRID, linewidth=0.6, zorder=0)
+        if not original:
+            ax.axhline(y, color=GRID, linewidth=0.6, zorder=0)
         if style == "heatmap":
             ax.add_patch(
                 Rectangle(
@@ -689,7 +700,7 @@ def autoplot_datestamp(
                         linewidth=0.9,
                         zorder=4,
                     )
-            if ep.ongoing:
+            if ep.ongoing and not original:
                 start = x1 + (width / 2 if style == "heatmap" else 0)
                 ax.annotate(
                     "",
@@ -708,13 +719,25 @@ def autoplot_datestamp(
 
     pad = 0.01 * span
     left = xs[first] - (width / 2 if style == "heatmap" else 0) - pad
-    ax.set_xlim(left, xs[last] + arrow_len * 1.3 + pad)
+    ax.set_xlim(left, xs[last] + (0 if original else arrow_len * 1.3) + pad)
     ax.set_ylim(-0.6, len(lanes) - 0.4)
     ax.set_yticks([ypos[nm] for nm in lanes], lanes)
-    _style(ax)
-    ax.grid(axis="y", visible=False)
-    ax.grid(axis="x", color=GRID, linewidth=0.6)
-    ax.tick_params(axis="y", labelcolor=INK, labelsize=9.5)
+    if original:
+        # ggplot2's theme_bw(), as exuber 1.x used: a framed panel, light grid
+        for side in ax.spines.values():
+            side.set_color("#333333")
+            side.set_linewidth(0.6)
+        ax.grid(axis="x", color="#ebebeb", linewidth=0.6)
+        ax.set_axisbelow(True)
+        ax.tick_params(colors="#333333", labelsize=8.5)
+        for label in ax.get_yticklabels():
+            label.set_fontweight("bold")
+            label.set_fontsize(8)
+    else:
+        _style(ax)
+        ax.grid(axis="y", visible=False)
+        ax.grid(axis="x", color=GRID, linewidth=0.6)
+        ax.tick_params(axis="y", labelcolor=INK, labelsize=9.5)
     if is_date:
         ax.xaxis_date()
 

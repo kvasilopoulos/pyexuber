@@ -173,3 +173,12 @@ def test_bands_run_between_the_crossings():
     band = next(p for p in ax.patches)
     x0, x1 = band.get_x(), band.get_x() + band.get_width()
     assert 20 < x0 < 21 and 25 < x1 < 26
+
+
+def test_datestamp_original_style_is_grey_bars():
+    fig = autoplot_datestamp(_result(late=True), _cv(), data=_data(), style="original")
+    ax = fig.axes[0]
+    colors = {to_hex(c) for coll in ax.collections for c in coll.get_colors()}
+    assert colors == {"#bfbfbf"}
+    assert len(ax.texts) == 0  # no lengths and no arrow
+    assert ax.spines["left"].get_visible()
