@@ -70,3 +70,23 @@ def test_radf_tt_cv_badf_cv_identity():
 def test_radf_tt_default_minw_uses_psy_minw():
     res = radf_tt(Y_VEC)
     assert res.minw == psy_minw(len(Y_VEC))
+
+
+def test_radf_tt_dates_in_original_time():
+    # Bubble at 80-110 and volatility tripling at 100. Exceedances found in
+    # transformed time and mapped back to original rows must give the dates
+    # datestamp() reports; unmapped transformed positions put them near 20.
+    from exuber.datestamp import datestamp
+    from exuber.radf_tt import _resampled_idx
+    from exuber.sim import sim_psy1, sim_vol_break
+
+    y = sim_psy1(n=200, seed=6, e=sim_vol_break(199, seed=6))
+    res = radf_tt(y, minw=20)
+    cv = radf_tt_cv(n=200, minw=20, nrep=300, seed=1)
+    first = datestamp(res, cv)["series1"][0]
+    assert 80 <= first.start <= 110
+
+    idx = _resampled_idx(y, "uniform", None)
+    grid = gls_dfstat_grid(y[idx], 20)
+    exceed = np.where(grid["bsadf"] > cv.bsadf_cv[:, 1])[0]
+    assert first.start == idx[20 + exceed[0]]

@@ -51,6 +51,9 @@ class RadfResult:
     lag: int
     n: int
     series_names: list[str] | None = None
+    # radf_tt() only: (n, nc) transformed position, 0-based, whose statistic each
+    # original observation reports. See radf_tt._tt_rows().
+    tt_key: np.ndarray | None = None
 
 
 def radf(data, minw: int | None = None, lag: int = 0) -> RadfResult:

@@ -22,6 +22,7 @@ from typing import TYPE_CHECKING
 import numpy as np
 
 from exuber.cv import RadfCv, RadfDistr, RadfSbCv, RadfSbDistr
+from exuber.radf_tt import TT_METHOD
 
 if TYPE_CHECKING:
     import pandas as pd
@@ -260,6 +261,14 @@ def augment_join(
     x["stat"] = x["stat"].astype(str)
     df = x.merge(y, on=by, how="outer")
     ids = ["panel"] if panel else _series_names(result)
+    if result.tt_key is not None and getattr(cv, "method", None) == TT_METHOD:
+        # radf_tt() reports original time, radf_tt_cv()'s boundary is indexed by
+        # transformed position: give each row the boundary its statistic came from.
+        col = df["id"].map({name: j for j, name in enumerate(ids)}).to_numpy()
+        df["key"] = df["key"].astype(int)
+        key_tt = result.tt_key[df["key"].to_numpy() - 1, col] + 1
+        full = augment(cv, "long", trunc=False).set_index(["key", "stat", "sig"])["crit"]
+        df["crit"] = full.reindex(list(zip(key_tt, df["stat"], df["sig"], strict=True))).to_numpy()
     df["id"] = pd.Categorical(df["id"], categories=ids)
     df = df.sort_values(["id", "stat", "sig", "key"], kind="stable").reset_index(drop=True)
     df["id"] = df["id"].astype(str)

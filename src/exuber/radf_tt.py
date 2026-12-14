@@ -66,7 +66,11 @@ def variance_profile(
     return eta_grid, omega2
 
 
-def _time_transform(y: np.ndarray, kernel: str, h: float | None) -> np.ndarray:
+TT_METHOD = "Time-Transformed MC"
+
+
+def _resampled_idx(y: np.ndarray, kernel: str, h: float | None) -> np.ndarray:
+    """Original row (0-based) behind each transformed position."""
     eta_grid, _ = variance_profile(y, kernel=kernel, h=h)
     tn = len(y) - 1
     tgrid = np.linspace(0, 1, tn + 1)
@@ -75,8 +79,21 @@ def _time_transform(y: np.ndarray, kernel: str, h: float | None) -> np.ndarray:
     # observation grid), matching R's approx(eta_grid, tgrid, xout = tgrid).
     s = np.clip(tgrid, 0.0, 1.0)
     g_of_s = np.interp(s, eta_grid, tgrid)
-    resampled_idx = np.clip(np.round(g_of_s * tn).astype(int), 0, len(y) - 1)
-    return y[resampled_idx]
+    return np.clip(np.round(g_of_s * tn).astype(int), 0, len(y) - 1)
+
+
+def _tt_rows(tt_key: np.ndarray, minw: int) -> np.ndarray:
+    """Row of a transformed-time badf/bsadf sequence (or of radf_tt_cv()'s
+    boundary) that each original-time row reports; -1 where none exists yet."""
+    rows = tt_key[minw:] - minw
+    return np.where(rows >= 0, rows, -1)
+
+
+def _take_rows(seq: np.ndarray, rows: np.ndarray) -> np.ndarray:
+    out = np.full((len(rows),) + seq.shape[1:], np.nan)
+    ok = rows >= 0
+    out[ok] = seq[rows[ok]]
+    return out
 
 
 def radf_tt(
@@ -93,10 +110,25 @@ def radf_tt(
     nr, nc = x.shape
     minw = minw if minw is not None else psy_minw(nr)
 
-    transformed = np.column_stack(
-        [_time_transform(x[:, j], kernel, h) for j in range(nc)]
+    idx = np.column_stack([_resampled_idx(x[:, j], kernel, h) for j in range(nc)])
+    transformed = np.take_along_axis(x, idx, axis=0)
+    res = _grid_to_radf_result(transformed, minw, columns, lambda col: col)
+
+    # The recursion runs in transformed time: its row r ends at transformed
+    # position minw + r, which is original row idx[minw + r]. Report each path
+    # in original time so that datestamp() gives real dates. By original row t
+    # the test has seen every position k with idx[k] <= t, and we show the last
+    # of them. tt_key keeps that k, and datestamp() and augment_join() use it to
+    # read radf_tt_cv()'s boundary, which is indexed by transformed position.
+    tt_key = np.column_stack(
+        [np.searchsorted(idx[:, j], np.arange(nr), side="right") - 1 for j in range(nc)]
     )
-    return _grid_to_radf_result(transformed, minw, columns, lambda col: col)
+    for j in range(nc):
+        rows = _tt_rows(tt_key[:, j], minw)
+        res.badf[:, j] = _take_rows(res.badf[:, j], rows)
+        res.bsadf[:, j] = _take_rows(res.bsadf[:, j], rows)
+    res.tt_key = tt_key
+    return res
 
 
 def radf_tt_cv(
@@ -110,4 +142,4 @@ def radf_tt_cv(
     triple, quoted in the paper's footnote 4: for minw/n = 0.1, (10%, 5%,
     1%) = (2.319, 2.626, 3.223).
     """
-    return _mc_cv_grid(n, minw, nrep, seed, lambda y: y, method="Time-Transformed MC")
+    return _mc_cv_grid(n, minw, nrep, seed, lambda y: y, method=TT_METHOD)

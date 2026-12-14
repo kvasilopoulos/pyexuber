@@ -28,6 +28,7 @@ import numpy as np
 
 from exuber.cv import RadfCv
 from exuber.radf import RadfResult
+from exuber.radf_tt import TT_METHOD, _take_rows, _tt_rows
 
 SIG_IDX = {90: 0, 95: 1, 99: 2}
 
@@ -187,6 +188,9 @@ def datestamp(
                 f"critical value curve has {len(series_cv)} rows, the statistic {len(series_tstat)}"
             )
         series_cv = series_cv[len(series_cv) - len(series_tstat) :]
+        if result.tt_key is not None and cv.method == TT_METHOD:
+            # radf_tt() reports original time, radf_tt_cv() transformed time
+            series_cv = _take_rows(series_cv, _tt_rows(result.tt_key[:, j], result.minw))
         exceed = np.where(series_tstat > series_cv)[0]
 
         episodes = []
