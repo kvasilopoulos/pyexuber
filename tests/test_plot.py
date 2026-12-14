@@ -156,3 +156,20 @@ def test_datestamp_keeps_empty_rows_with_nonrejected():
     assert [t.get_text() for t in autoplot_datestamp(res, _cv()).axes[0].get_yticklabels()] == [
         "up"
     ]
+
+
+def test_bands_run_between_the_crossings():
+    from exuber.plot import _edges, _Ep
+
+    p = np.arange(6)
+    xx = p + 1.0
+    gap = np.array([-1.0, 1.0, 3.0, 1.0, -1.0, -2.0])
+    assert _edges(_Ep(1, 2, 4, 3, False, "positive"), p, xx, gap) == (1.5, 4.5)
+    # no crossing to find: from the first observation, and to the end
+    gap = np.array([2.0, 1.0, 3.0, 1.0, 1.0, 2.0])
+    assert _edges(_Ep(0, 2, 5, 6, True, "positive"), p, xx, gap) == (1.0, 6.0)
+    # the band in the plot uses them: positions 20-24 above, 25 back below
+    ax = autoplot(_result(), _cv(), select_series=["up"]).axes[0]
+    band = next(p for p in ax.patches)
+    x0, x1 = band.get_x(), band.get_x() + band.get_width()
+    assert 20 < x0 < 21 and 25 < x1 < 26

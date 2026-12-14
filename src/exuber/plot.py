@@ -157,6 +157,29 @@ def _episodes(result, cv, df, names, x, sig_lvl, option, min_duration) -> dict[s
     return out
 
 
+def _edges(ep: _Ep, p: np.ndarray, xx: np.ndarray, gap: np.ndarray) -> tuple[float, float]:
+    """The x values between which an episode is shaded: the two crossings of
+    the critical value, found by the same linear interpolation as the
+    highlight, so the band ends where the colored statistic does. An edge
+    stays on its observation when there is no crossing to find, at the start
+    of the sample or at the end of an episode still running, as in R."""
+
+    def cross(i: int) -> float:
+        return float(xx[i - 1] - gap[i - 1] * (xx[i] - xx[i - 1]) / (gap[i] - gap[i - 1]))
+
+    j, k = int(np.searchsorted(p, ep.start)), int(np.searchsorted(p, ep.stop))
+    lo = hi = None
+    if 0 < j < len(p) and p[j] == ep.start and gap[j - 1] <= 0 < gap[j]:
+        lo = cross(j)
+    if 0 < k < len(p) and p[k] == ep.stop and gap[k - 1] > 0 >= gap[k]:
+        hi = cross(k)
+    if lo is None:
+        lo = float(xx[min(j, len(p) - 1)])
+    if hi is None:
+        hi = float(xx[min(k, len(p) - 1)])
+    return lo, hi
+
+
 def _style(ax: Axes, title: str | None = None) -> None:
     """theme_exuber(): no frame or ticks, horizontal hairlines, a bold title."""
     for side in ax.spines.values():
@@ -412,28 +435,31 @@ def autoplot(
     for name, (ax_series, ax_stat) in zip(pos, slots, strict=True):
         eps = episodes.get(name, [])
         cols = [fill_negative if ep.signal == "negative" else fill for ep in eps]
+        d = df[df["id"] == name].sort_values("key")
+        p = d["key"].to_numpy() - 1
+        xx, t, c = xs[p], d["tstat"].to_numpy(float), d["crit"].to_numpy(float)
+        edges = [_edges(ep, p, xx, t - c) for ep in eps]
         if ax_series is not None:
             assert x is not None  # checked above: these views need data
-            y = x[first:, names.index(name)]
-            xx = xs[first:]
-            ax_series.plot(xx, y, color=INK, linewidth=1.2)
-            for ep, col in zip(eps, cols, strict=True):
+            col_x = x[:, names.index(name)]
+            ax_series.plot(xs[first:], col_x[first:], color=INK, linewidth=1.2)
+            for (lo, hi), col in zip(edges, cols, strict=True):
                 if shade == "bands":
-                    ax_series.axvspan(xs[ep.start], xs[ep.stop], color=col, alpha=0.1, lw=0)
+                    ax_series.axvspan(lo, hi, color=col, alpha=0.1, lw=0)
                 if highlight and shade == "bands":
-                    seg = slice(ep.start, ep.stop + 1)
-                    ax_series.plot(xs[seg], x[seg, names.index(name)], color=col, linewidth=1.7)
+                    # between the edges of the band, interpolated at each edge
+                    seg = np.unique(np.concatenate(([lo], xs[(xs > lo) & (xs < hi)], [hi])))
+                    ax_series.plot(seg, np.interp(seg, xs, col_x), color=col, linewidth=1.7)
             _style(ax_series, name)
         if ax_stat is not None:
-            d = df[df["id"] == name].sort_values("key")
-            p = d["key"].to_numpy() - 1
-            xx, t, c = xs[p], d["tstat"].to_numpy(float), d["crit"].to_numpy(float)
             ax_stat.plot(xx, c, color=THRESHOLD, linewidth=1.0, dashes=(2, 2))
             ax_stat.plot(xx, t, color=INK, linewidth=1.2)
-            for ep, col in zip(eps, cols, strict=True):
-                inside = (p >= ep.start) & (p <= ep.stop)
+            for ep, (lo, hi), col in zip(eps, edges, cols, strict=True):
+                # from the last observation before the episode, so the crossing
+                # that opens it is drawn, to the first one back below
+                inside = (p >= ep.start - 1) & (p <= ep.stop)
                 if shade == "bands":
-                    ax_stat.axvspan(xs[ep.start], xs[ep.stop], color=col, alpha=0.1, lw=0)
+                    ax_stat.axvspan(lo, hi, color=col, alpha=0.1, lw=0)
                     if highlight:
                         _highlight(ax_stat, xx, t, c, inside, col)
                 elif shade == "exceedance":
