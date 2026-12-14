@@ -297,6 +297,8 @@ def autoplot(
     highlight: bool = True,
     fill: str = RISE,
     fill_negative: str = FALL,
+    col: str | None = None,
+    col_negative: str | None = None,
     labs: dict[str, str] | None = None,
 ) -> Figure:
     """Plot the statistic against its critical value, the series, or both.
@@ -343,6 +345,12 @@ def autoplot(
         whole episode.
     fill, fill_negative : str
         Colors of an explosive rise (red) and an explosive fall (blue).
+        With ``shade="exceedance"`` the fill is the red of the colored
+        statistic at an opacity of 0.8.
+    col, col_negative : str, optional
+        Colors of the statistic above the critical value, and of the series
+        over the episode, for a rise and a fall. They follow ``fill`` and
+        ``fill_negative`` unless you set them.
     labs : dict, optional
         Labels: ``title``, ``subtitle``, ``caption``, ``x`` and ``y``. The
         default adds none.
@@ -435,6 +443,10 @@ def autoplot(
     for name, (ax_series, ax_stat) in zip(pos, slots, strict=True):
         eps = episodes.get(name, [])
         cols = [fill_negative if ep.signal == "negative" else fill for ep in eps]
+        line_cols = [
+            (col_negative or fill_negative) if ep.signal == "negative" else (col or fill)
+            for ep in eps
+        ]
         d = df[df["id"] == name].sort_values("key")
         p = d["key"].to_numpy() - 1
         xx, t, c = xs[p], d["tstat"].to_numpy(float), d["crit"].to_numpy(float)
@@ -443,25 +455,25 @@ def autoplot(
             assert x is not None  # checked above: these views need data
             col_x = x[:, names.index(name)]
             ax_series.plot(xs[first:], col_x[first:], color=INK, linewidth=1.2)
-            for (lo, hi), col in zip(edges, cols, strict=True):
+            for (lo, hi), band, line in zip(edges, cols, line_cols, strict=True):
                 if shade == "bands":
-                    ax_series.axvspan(lo, hi, color=col, alpha=0.1, lw=0)
+                    ax_series.axvspan(lo, hi, color=band, alpha=0.1, lw=0)
                 if highlight and shade == "bands":
                     # between the edges of the band, interpolated at each edge
                     seg = np.unique(np.concatenate(([lo], xs[(xs > lo) & (xs < hi)], [hi])))
-                    ax_series.plot(seg, np.interp(seg, xs, col_x), color=col, linewidth=1.7)
+                    ax_series.plot(seg, np.interp(seg, xs, col_x), color=line, linewidth=1.7)
             _style(ax_series, name)
         if ax_stat is not None:
             ax_stat.plot(xx, c, color=THRESHOLD, linewidth=1.0, dashes=(2, 2))
             ax_stat.plot(xx, t, color=INK, linewidth=1.2)
-            for ep, (lo, hi), col in zip(eps, edges, cols, strict=True):
+            for ep, (lo, hi), band, line in zip(eps, edges, cols, line_cols, strict=True):
                 # from the last observation before the episode, so the crossing
                 # that opens it is drawn, to the first one back below
                 inside = (p >= ep.start - 1) & (p <= ep.stop)
                 if shade == "bands":
-                    ax_stat.axvspan(lo, hi, color=col, alpha=0.1, lw=0)
+                    ax_stat.axvspan(lo, hi, color=band, alpha=0.1, lw=0)
                     if highlight:
-                        _highlight(ax_stat, xx, t, c, inside, col)
+                        _highlight(ax_stat, xx, t, c, inside, line)
                 elif shade == "exceedance":
                     ax_stat.fill_between(
                         xx,
@@ -469,8 +481,8 @@ def autoplot(
                         t,
                         where=inside & (t > c),
                         interpolate=True,
-                        color=col,
-                        alpha=0.35,
+                        color=band,
+                        alpha=0.8,
                         lw=0,
                     )
             _style(ax_stat, _STAT_NAME[stat] if display == "both" else name)

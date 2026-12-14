@@ -84,6 +84,11 @@ def test_statistic_view_uses_exuber_colors_and_splits_rises_from_falls():
     assert _highlight_colors(fig) == [RISE, FALL]
     # without the series every episode counts as a rise
     assert _highlight_colors(autoplot(_result(), _cv())) == [RISE, RISE]
+    # col and col_negative recolor the statistic and leave the bands alone
+    fig = autoplot(_result(), _cv(), data=_data(), col="#00aa00", col_negative="#ffa500")
+    assert _highlight_colors(fig) == ["#00aa00", "#ffa500"]
+    bands = [p for ax in fig.axes for p in ax.patches]
+    assert {to_hex(b.get_facecolor()) for b in bands} == {RISE, FALL}
 
 
 def test_display_series_and_both():
