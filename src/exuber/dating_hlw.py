@@ -178,7 +178,7 @@ def dating_hlw(
     n, nc = x.shape
     names = columns or [f"series{i + 1}" for i in range(nc)]
     minw = minw if minw is not None else psy_minw(n)
-    min_duration = min_duration if min_duration is not None else psy_ds(n)
+    min_duration = min_duration if min_duration is not None else int(psy_ds(n))
 
     full = radf(x, minw=minw)
     if cv is None:
