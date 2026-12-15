@@ -89,3 +89,17 @@ def test_summary_matches_r():
     assert a["stat"].tolist() == ["adf", "sadf", "gsadf"]
     np.testing.assert_allclose(a["tstat"], [-1.588393268, 0.8868840249, 1.061278277])
     np.testing.assert_allclose(sm["b"]["95"], [-0.01850857045, 1.3020690630, 1.800471790])
+
+
+def test_summary_prints_like_r():
+    pytest.importorskip("pandas")
+    lines = repr(summary(RESULT, MC)).split("\n")
+    assert lines[:5] == [
+        "",
+        "── Summary (minw = 10, lag = 1) " + "─" * 20 + " Monte Carlo (nrep = 300) ──",
+        "",
+        "a :",
+        "   stat    tstat       90        95      99",
+    ]
+    assert lines[5] == "    adf  -1.5884  -0.2611  -0.01851  0.6671"
+    assert lines[9] == "b :"

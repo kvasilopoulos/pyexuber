@@ -174,3 +174,19 @@ def test_datestamp_lines_a_monte_carlo_curve_up_with_a_lagged_regression():
     trimmed = replace(cv, badf_cv=cv.badf_cv[1:], bsadf_cv=cv.bsadf_cv[1:])
     assert out == datestamp(res, trimmed)  # the same as trimming by hand
     assert out["series1"][-1].ongoing
+
+
+def test_datestamp_prints_like_r():
+    result, cv = _make_result_and_cv()
+    ds = datestamp(result, cv)
+    assert ds == {"x": list(ds["x"])}  # still a plain dict for ==
+    assert repr(ds) == "\n".join([
+        "",
+        "── Datestamp (min_duration = 0) " + "─" * 40 + " test ──",
+        "",
+        "x :",
+        "  Start  Peak  End  Duration  Ongoing",
+        "      7     8   10         3    FALSE",
+        "     12    12   NA         1     TRUE",
+    ])
+    assert repr(datestamp(result, cv, min_duration=99)) == ""  # R prints nothing

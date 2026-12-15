@@ -26,11 +26,14 @@ from dataclasses import dataclass
 
 import numpy as np
 
+from exuber import _print as p
 from exuber.cv import RadfCv
 from exuber.radf import RadfResult
 from exuber.radf_tt import TT_METHOD, _take_rows, _tt_rows
 
 SIG_IDX = {90: 0, 95: 1, 99: 2}
+
+SVADF_METHOD = "SV-ADF (Sarkar & Wells 2026)"
 
 SVADF_CAVEAT = (
     "datestamp(option='svadf'): the theory behind Sarkar & Wells (2026) is in "
@@ -46,6 +49,35 @@ class Episode:
     end: int | None  # None means the episode is still ongoing at the end of the sample
     duration: int
     ongoing: bool
+
+
+def _episodes(eps: list[Episode]) -> str:
+    """One series' episodes as R's print.ds_radf() lays them out (Signal is not ported)."""
+    return p.table({
+        "Start": [e.start for e in eps],
+        "Peak": [e.peak for e in eps],
+        "End": [e.end for e in eps],
+        "Duration": [e.duration for e in eps],
+        "Ongoing": [e.ongoing for e in eps],
+    })
+
+
+class DatestampResult(dict[str, list[Episode]]):
+    """The result of datestamp(): a dict from series name to its list of
+    Episodes, holding only the series that reject the null. It is a plain
+    dict for indexing, iteration and ==, and it keeps the settings that R's
+    print.ds_radf() puts in its header. Empty, it prints nothing, as in R."""
+
+    def __init__(self, episodes: dict[str, list[Episode]], min_duration: int, method: str) -> None:
+        super().__init__(episodes)
+        self.min_duration = min_duration
+        self.method = method
+
+    def __repr__(self) -> str:
+        if not self:
+            return ""
+        head = p.rule(f"Datestamp (min_duration = {self.min_duration})", self.method)
+        return p.show(head, *(f"{name} :\n{_episodes(eps)}" for name, eps in self.items()))
 
 
 def _stamp(indices: np.ndarray) -> list[tuple[int, int]]:
@@ -135,7 +167,7 @@ def datestamp(
     min_duration: int = 0,
     sig_lvl: int = 95,
     option: str = "gsadf",
-) -> dict[str, list[Episode]]:
+) -> DatestampResult:
     """Date-stamp periods of explosive behaviour.
 
     For each series whose overall statistic rejects the null at `sig_lvl`,
@@ -147,6 +179,10 @@ def datestamp(
 
     `option="svadf"` uses a structurally different rule (see module
     docstring) and does not need `cv` at all.
+
+    The DatestampResult prints in the layout of R's print.ds_radf(): a
+    header line with min_duration and the method, then one table of episodes
+    per series.
     """
     if option not in ("gsadf", "sadf", "svadf"):
         raise ValueError("option must be 'gsadf', 'sadf' or 'svadf'")
@@ -154,7 +190,7 @@ def datestamp(
         raise ValueError("min_duration must be non-negative")
 
     if option == "svadf":
-        return _datestamp_svadf(result, min_duration)
+        return DatestampResult(_datestamp_svadf(result, min_duration), min_duration, SVADF_METHOD)
 
     if cv is None:
         raise ValueError("cv is required unless option='svadf'")
@@ -212,4 +248,4 @@ def datestamp(
         if episodes:
             out[names[j]] = episodes
 
-    return out
+    return DatestampResult(out, min_duration, cv.method)

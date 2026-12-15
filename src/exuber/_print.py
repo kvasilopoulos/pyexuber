@@ -95,6 +95,11 @@ def names(series_names: list[str] | None, nc: int) -> list[str]:
     return [f"series{i + 1}" for i in range(nc)]
 
 
+def frame(df) -> str:
+    """A pandas data frame laid out by table(), as the other results print."""
+    return table({str(c): df[c].to_numpy() for c in df.columns})
+
+
 def pct(x: float) -> str:
     """A significance level or a constant as R's glue() pastes it: 95, 97.5, 1.95."""
     return f"{x:g}"

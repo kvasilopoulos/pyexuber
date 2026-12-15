@@ -11,6 +11,7 @@ datestamp.py for the same gap), so rootstamp_episodes() takes the original
 `data` as an explicit argument.
 """
 
+import dataclasses
 import math
 from dataclasses import dataclass
 from statistics import NormalDist
@@ -106,9 +107,38 @@ class RootstampEpisode:
     doubling_time_upper: float
 
 
+def _episode_table(eps: list[RootstampEpisode]) -> str:
+    """One series' episodes, with R's column names (Start and End capitalised)."""
+    label = {"start": "Start", "end": "End"}
+    return p.table({
+        label.get(f.name, f.name): [getattr(e, f.name) for e in eps]
+        for f in dataclasses.fields(RootstampEpisode)
+    })
+
+
+class RootstampEpisodes(dict[str, list[RootstampEpisode]]):
+    """The result of rootstamp_episodes(): a dict from series name to the
+    rootstamp() estimate of each of its episodes. It is a plain dict for
+    indexing, iteration and ==, and it keeps the settings that R's
+    print.rootstamp_episodes() puts in its header. Empty, it prints nothing,
+    as in R."""
+
+    def __init__(
+        self, episodes: dict[str, list[RootstampEpisode]], sig_lvl: int, type: str
+    ) -> None:
+        super().__init__(episodes)
+        self.sig_lvl, self.type = sig_lvl, type
+
+    def __repr__(self) -> str:
+        if not self:
+            return ""
+        head = p.rule(f"rootstamp (sig_lvl = {p.pct(self.sig_lvl)}%, type = {self.type})")
+        return p.show(head, *(f"{name} :\n{_episode_table(eps)}" for name, eps in self.items()))
+
+
 def rootstamp_episodes(
     data, ds: dict[str, list[Episode]], sig_lvl: int = 95, type: str = "normal"
-) -> dict[str, list[RootstampEpisode]]:
+) -> RootstampEpisodes:
     """Run rootstamp() on every episode of a datestamp() result `ds`,
     computed on `data` (the same array/DataFrame passed to radf())."""
     x, columns = _to_2d_array(data)
@@ -135,4 +165,4 @@ def rootstamp_episodes(
                 )
             )
         out[series_name] = rows
-    return out
+    return RootstampEpisodes(out, sig_lvl, type)

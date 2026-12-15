@@ -14,7 +14,7 @@ from typing import TYPE_CHECKING
 import numpy as np
 
 from exuber import _print as p
-from exuber.cv import RadfCv, RadfSbCv
+from exuber.cv import RadfCv, RadfSbCv, _iter_name
 from exuber.datestamp import SIG_IDX, _cv_overall
 from exuber.radf import RadfResult
 from exuber.tidy import _require_pandas, _series_names
@@ -52,6 +52,26 @@ class Diagnostics:
         return p.show(head, "\n".join(
             f"{n}:{' ' * (pad - len(n))}{v}" for n, v in zip(nm, verdict, strict=True)
         ))
+
+
+class RadfSummary(dict[str, "pd.DataFrame"]):
+    """The result of summary(): a dict from series name (or "panel") to a
+    DataFrame of the adf, sadf and gsadf statistics next to their 90/95/99%
+    critical values. It is a plain dict for indexing, iteration and ==, and
+    it keeps the settings that R's print.sm_radf() puts in its header."""
+
+    def __init__(
+        self, tables: dict[str, "pd.DataFrame"], minw: int, lag: int, method: str, iter: int
+    ) -> None:
+        super().__init__(tables)
+        self.minw, self.lag, self.method, self.iter = minw, lag, method, iter
+
+    def __repr__(self) -> str:
+        head = p.rule(
+            f"Summary (minw = {self.minw}, lag = {self.lag})",
+            f"{self.method} ({_iter_name(self.method)} = {self.iter})",
+        )
+        return p.show(head, *(f"{name} :\n{p.frame(df)}" for name, df in self.items()))
 
 
 def _check(result: RadfResult, cv: RadfCv | RadfSbCv) -> None:
@@ -105,17 +125,20 @@ def diagnostics(
     )
 
 
-def summary(result: RadfResult, cv: RadfCv | RadfSbCv) -> "dict[str, pd.DataFrame]":
+def summary(result: RadfResult, cv: RadfCv | RadfSbCv) -> RadfSummary:
     """Port of R's summary.radf_obj(): per series, the adf/sadf/gsadf
     statistics next to their 90/95/99% critical values. With a
-    sieve-bootstrap cv, a single "panel" entry for gsadf_panel."""
+    sieve-bootstrap cv, a single "panel" entry for gsadf_panel. The
+    RadfSummary prints in the layout of R's print.sm_radf(): a header line with minw, lag
+    and the critical-value method, then one table per series."""
     _check(result, cv)
     pd = _require_pandas()
     cols = ["stat", "tstat", "90", "95", "99"]
+    settings = {"minw": result.minw, "lag": result.lag, "method": cv.method, "iter": cv.iter}
 
     if isinstance(cv, RadfSbCv):
         row = ["gsadf_panel", result.gsadf_panel, *np.asarray(cv.gsadf_panel_cv)]
-        return {"panel": pd.DataFrame([row], columns=cols)}
+        return RadfSummary({"panel": pd.DataFrame([row], columns=cols)}, **settings)
 
     out = {}
     for j, name in enumerate(_series_names(result)):
@@ -124,4 +147,4 @@ def summary(result: RadfResult, cv: RadfCv | RadfSbCv) -> "dict[str, pd.DataFram
             for stat in ("adf", "sadf", "gsadf")
         ]
         out[name] = pd.DataFrame(rows, columns=cols)
-    return out
+    return RadfSummary(out, **settings)

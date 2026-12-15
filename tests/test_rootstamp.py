@@ -110,3 +110,17 @@ def test_rootstamp_episodes_ongoing_slices_to_series_end():
     out = rootstamp_episodes(y, {"series1": [ep]})
     direct = rootstamp(y[5:])
     assert out["series1"][0].rho == pytest.approx(direct.rho)
+
+
+def test_rootstamp_episodes_prints_like_r():
+    ep = Episode(start=10, peak=15, end=30, duration=20, ongoing=False)
+    y = np.cumsum(np.random.default_rng(7).normal(size=40))
+    out = rootstamp_episodes(y, {"series1": [ep]})
+    assert out == {"series1": out["series1"]}  # still a plain dict for ==
+    assert repr(out).split("\n")[1:5] == [
+        "── rootstamp (sig_lvl = 95%, type = normal) " + "─" * 36,
+        "",
+        "series1 :",
+        "  Start  End    rho  rho_lower  rho_upper  doubling_time  doubling_time_lower",
+    ]
+    assert repr(rootstamp_episodes(y, {})) == ""  # R prints nothing
