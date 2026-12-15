@@ -44,7 +44,9 @@ def radf_sign(data, minw: int | None = None) -> RadfResult:
     """
     x, columns = _to_2d_array(data)
     minw = minw if minw is not None else psy_minw(x.shape[0])
-    return _grid_to_radf_result(x, minw, columns, sign_transform)
+    res = _grid_to_radf_result(x, minw, columns, sign_transform)
+    res.test = "radf_sign"
+    return res
 
 
 def radf_sign_cv(
@@ -69,7 +71,9 @@ def radf_sign_dm(data, minw: int | None = None) -> RadfResult:
     """
     x, columns = _to_2d_array(data)
     minw = minw if minw is not None else psy_minw(x.shape[0])
-    return _grid_to_radf_result(x, minw, columns, sign_demean_transform)
+    res = _grid_to_radf_result(x, minw, columns, sign_demean_transform)
+    res.test = "radf_sign_dm"
+    return res
 
 
 def radf_sign_dm_cv(

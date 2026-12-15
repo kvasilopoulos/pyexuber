@@ -55,9 +55,20 @@ class RadfResult:
     # radf_tt() only: (n, nc) transformed position, 0-based, whose statistic each
     # original observation reports. See radf_tt._tt_rows().
     tt_key: np.ndarray | None = None
+    # The function that made the result (radf, radf_tt, radf_sign or
+    # radf_sign_dm), whose R print method the result follows.
+    test: str = "radf"
+    kernel: str | None = None  # radf_tt() only
 
     def __repr__(self) -> str:
         nm = p.names(self.series_names, len(self.adf))
+        if self.test != "radf":
+            # R prints the transformed tests without the panel row
+            kernel = f", kernel = {self.kernel}" if self.kernel else ""
+            return p.show(
+                p.rule(f"{self.test} (minw = {self.minw}{kernel})"),
+                p.table({"series": nm, "adf": self.adf, "sadf": self.sadf, "gsadf": self.gsadf}),
+            )
         return p.show(
             p.rule(f"radf (minw = {self.minw}, lag = {self.lag})"),
             p.table({"id": nm, "adf": self.adf, "sadf": self.sadf, "gsadf": self.gsadf}),

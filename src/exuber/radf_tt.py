@@ -128,6 +128,7 @@ def radf_tt(
         res.badf[:, j] = _take_rows(res.badf[:, j], rows)
         res.bsadf[:, j] = _take_rows(res.bsadf[:, j], rows)
     res.tt_key = tt_key
+    res.test, res.kernel = "radf_tt", kernel
     return res
 
 

@@ -104,3 +104,15 @@ def test_radf_sign_dm_cv_shape_and_monotonic():
     assert cv.sadf_cv.shape == (3,)
     assert np.all(np.diff(cv.sadf_cv) >= 0)
     np.testing.assert_allclose(cv.badf_cv[-1], cv.adf_cv)
+
+
+def test_radf_sign_prints_like_r():
+    # R prints the transformed tests with their own header and no panel row
+    assert repr(radf_sign(Y_VEC, minw=MINW)).split("\n")[1:] == [
+        "── radf_sign (minw = 10) " + "─" * 55,
+        "",
+        "   series      adf   sadf  gsadf",
+        "  series1  -0.6485  0.674  2.004",
+    ]
+    dm = repr(radf_sign_dm(Y_VEC, minw=MINW)).split("\n")[1]
+    assert dm.startswith("── radf_sign_dm (minw = 10) ")
