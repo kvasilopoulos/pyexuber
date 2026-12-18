@@ -9,13 +9,17 @@
 <!-- badges: end -->
 
 Testing for and dating periods of explosive dynamics (exuberance) in time
-series, in Python. A series is explosive when it grows faster than a random
-walk, as asset prices do in a bubble. The package runs the univariate and
-panel recursive right-tailed unit root tests of
-[Phillips, Shi and Yu (2015)](https://doi.org/10.1111/iere.12132) and
-[Pavlidis et al. (2016)](https://doi.org/10.1007/s11146-015-9531-2): ADF,
-SADF, GSADF and the backward SADF (BSADF) sequence, then dates each episode
-and says how fast it grows.
+series using the univariate and panel recursive unit root tests proposed by
+[Phillips et al. (2015)](https://doi.org/10.1111/iere.12132) and
+[Pavlidis et al. (2016)](https://doi.org/10.1007/s11146-015-9531-2). A
+series is explosive when it grows faster than a random walk, as asset prices
+do in a bubble. pyexuber also provides heteroskedasticity-robust variants of these
+tests, alternative dating procedures and real-time monitoring procedures. The
+recursive least-squares algorithm uses the matrix inversion lemma, so no
+matrix has to be inverted at each step, which makes the tests much faster to
+compute. The package also simulates a variety of periodically collapsing
+bubble processes. Details can be found in
+[Vasilopoulos et al. (2022)](https://doi.org/10.18637/jss.v103.i10).
 
 pyexuber is distributed on PyPI as `pyexuber` and imported as `exuber`. It
 is the Python edition of the R package
