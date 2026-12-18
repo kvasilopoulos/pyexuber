@@ -4,7 +4,7 @@
 [![PyPI](https://img.shields.io/pypi/v/pyexuber.svg)](https://pypi.org/project/pyexuber/)
 [![Python](https://img.shields.io/pypi/pyversions/pyexuber.svg)](https://pypi.org/project/pyexuber/)
 [![CI](https://github.com/kvasilopoulos/pyexuber/actions/workflows/ci.yml/badge.svg)](https://github.com/kvasilopoulos/pyexuber/actions/workflows/ci.yml)
-[![License: GPL v3](https://img.shields.io/badge/license-GPL--3.0--or--later-blue.svg)](LICENSE)
+[![License: GPL v3](https://img.shields.io/badge/license-GPL--3.0--or--later-blue.svg)](https://github.com/kvasilopoulos/pyexuber/blob/main/LICENSE)
 [![JSS](https://img.shields.io/badge/JSS-10.18637%2Fjss.v103.i10-b31b1b.svg)](https://doi.org/10.18637/jss.v103.i10)
 <!-- badges: end -->
 
@@ -71,12 +71,15 @@ values (`cv`). Small steps break it down:
   root and its doubling time).
 - `tidy()` and `augment()` return DataFrames of results, critical values and
   distributions.
+- `autoplot(res, cv)` plots the statistic against its critical value with
+  the episodes shaded, and `autoplot_datestamp(res, cv)` draws the episodes
+  of each series.
 
 ### Beyond `radf()`
 
 The recursive ADF test is the core of the package, but not all of it. Each
-family below follows a published method, and `docs/parity.md` in the
-[project repository](https://github.com/kvasilopoulos/exuber-project) lists
+family below follows a published method, and the
+[parity table](https://exuber.kvasilopoulos.com/replication/parity) lists
 which functions each implementation has.
 
 - Volatility-robust tests (`radf_tt`, `radf_kp`, `radf_sbz`, `radf_sign`,
@@ -106,7 +109,9 @@ pip install pyexuber
 ```
 
 pandas and polars are optional. `pip install pyexuber[pandas]` adds the
-DataFrame outputs of `tidy()` and `summary()`.
+DataFrame outputs of `tidy()` and `summary()`, and `pip install
+pyexuber[plot]` adds matplotlib and pandas for `autoplot()` and
+`autoplot_datestamp()`.
 
 If you find a clear bug, please file a reproducible example on
 [GitHub](https://github.com/kvasilopoulos/pyexuber/issues).
@@ -173,7 +178,7 @@ Statistical Software*:
 ```bibtex
 @Article{,
   title = {{exuber}: Recursive Right-Tailed Unit Root Testing with {R}},
-  author = {Kostas Vasilopoulos and Efthymios Pavlidis and Enrique Mart{'i}nez-Garc{'i}a},
+  author = {Kostas Vasilopoulos and Efthymios Pavlidis and Enrique Mart{\'i}nez-Garc{\'i}a},
   journal = {Journal of Statistical Software},
   year = {2022},
   volume = {103},
