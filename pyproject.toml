@@ -98,7 +98,8 @@ before-all = [
 ]
 
 [tool.cibuildwheel.macos]
-before-all = "brew install armadillo"
+# Intel: no Homebrew bottles since 2026-09, see .github/macos-intel-armadillo.sh.
+before-all = 'if [ "$(uname -m)" = arm64 ]; then brew install armadillo; else sh {project}/.github/macos-intel-armadillo.sh; fi'
 # Homebrew's armadillo bottle is built for the runner's own macOS; delocate
 # refuses to bundle a library newer than the wheel's target, so target the
 # runner's OS (macos-15 / macos-15-intel in release.yml).
