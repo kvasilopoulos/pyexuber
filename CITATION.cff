@@ -4,8 +4,8 @@ message: >-
   Statistical Software paper (see preferred-citation below).
 type: software
 title: "pyexuber: Recursive Right-Tailed Unit Root Tests for Explosive Time Series in Python"
-version: 0.1.0
-date-released: "2026-10-05"
+version: 0.2.0
+date-released: "2026-12-18"
 license: GPL-3.0-or-later
 repository-code: "https://github.com/kvasilopoulos/pyexuber"
 url: "https://exuber.kvasilopoulos.com/"

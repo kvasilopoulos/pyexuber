@@ -1,6 +1,6 @@
 [project]
 name = "pyexuber"
-version = "0.1.0"
+version = "0.2.0"
 description = "Testing for and dating explosive dynamics (bubbles) in time series: recursive right-tailed unit root tests (ADF, SADF, GSADF, BSADF), critical values, date-stamping and monitoring. Python edition of the R package exuber."
 readme = "README.md"
 authors = [
