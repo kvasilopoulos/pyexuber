@@ -57,6 +57,7 @@ build-backend = "scikit_build_core.build"
 minimum-version = "build-system.requires"
 build-dir = "build/{wheel_tag}"
 wheel.packages = ["src/exuber"]
+install.components = ["python"]
 cmake.source-dir = "."
 # Dev-only files that have no business in the sdist (.gitignore'd paths
 # are already excluded by default).

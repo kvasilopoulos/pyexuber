@@ -42,4 +42,7 @@ find_package(BLAS REQUIRED)
 pybind11_add_module(_core src/bindings.cpp)
 target_link_libraries(_core PRIVATE exubercore::exubercore ${LAPACK_LIBRARIES} ${BLAS_LIBRARIES})
 
-install(TARGETS _core DESTINATION exuber)
+# Only the extension goes into the wheel. exubercore's own install rules (its
+# headers, static library and CMake package files) have no component, so
+# install.components = ["python"] in pyproject.toml leaves them out.
+install(TARGETS _core DESTINATION exuber COMPONENT python)
