@@ -493,7 +493,8 @@ def _radf_sb(
             # in exuber/R/radf_sb.R as `initmat[j, (lag + 1):1]`. Here we use
             # the same full lag+1 reversal).
             prepend = initmat[j, :][::-1]
-            filtered = _filter_recursive(coefmat[j, 0] + dboot_res, coefmat[j, 1:], initmat[j, :])
+            # No intercept in the DGP: the null is a driftless unit root (as in R).
+            filtered = _filter_recursive(dboot_res, coefmat[j, 1:], initmat[j, :])
             dy_boot = np.concatenate([prepend, filtered])
             y_boot = np.cumsum(np.concatenate(([y[0, j]], dy_boot)))
             yxmat_boot = unroot(y_boot, lag)

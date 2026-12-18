@@ -21,6 +21,7 @@
 
 ### Bug fixes
 
+- `radf_sb_cv()` no longer adds the intercept of the sieve regression to the bootstrap data. With it, a series with a trend gave bootstrap paths with the same drift, which moved the panel critical values far to the right even though the null is a unit root without drift. The intercept is still estimated, so the lag coefficients and residuals are unchanged. This ports exuber's fix.
 - `datestamp()` with Monte Carlo critical values and `lag > 0` failed with a length mismatch. The curve is simulated without a lag, so it is `lag` rows longer than the BSADF or BADF sequence. `datestamp()` now drops the first rows of the curve, which lines the two up by position in the series, as R's `augment_join()` does. A curve shorter than the statistic raises a `ValueError`.
 - The wheels of 0.1.0 also installed exubercore's C++ header, its static library and its CMake package files into `site-packages/include` and `site-packages/lib`, and on Windows those two folders became importable packages. The wheels now hold only the `exuber` package and, on Windows, the bundled DLLs.
 
