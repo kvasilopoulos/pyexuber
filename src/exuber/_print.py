@@ -7,18 +7,31 @@ dataclass, so its fields work as before. Positions stay 0-based, as
 everywhere in pyexuber, so an alarm or a date prints one lower than in R.
 """
 
+import sys
+
 import numpy as np
 
 WIDTH = 80  # R's default getOption("width")
 DIGITS = 4  # R's print methods use max(3, getOption("digits") - 3)
 
 
+def _line_char() -> str:
+    """The box-drawing line, or "-" when stdout cannot encode it (a Windows
+    console redirected to a file or pipe), as cli falls back outside UTF-8."""
+    try:
+        "─".encode(getattr(sys.stdout, "encoding", None) or "utf-8")
+    except (UnicodeEncodeError, LookupError):
+        return "-"
+    return "─"
+
+
 def rule(left: str, right: str = "") -> str:
     """A cli::rule() header line of WIDTH characters, cut at WIDTH as cli does."""
+    h = _line_char()
     if right:
-        fill = "─" * max(WIDTH - 8 - len(left) - len(right), 1)
-        return f"── {left} {fill} {right} ──"
-    return f"── {left} {'─' * WIDTH}"[:WIDTH]
+        fill = h * max(WIDTH - 8 - len(left) - len(right), 1)
+        return f"{h * 2} {left} {fill} {right} {h * 2}"
+    return f"{h * 2} {left} {h * WIDTH}"[:WIDTH]
 
 
 def _decimals(v: float, digits: int) -> int:

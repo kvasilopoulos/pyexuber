@@ -30,6 +30,15 @@ def test_lbi_test_prints_like_r() -> None:
     ])
 
 
+def test_rule_falls_back_to_ascii_when_stdout_cannot_encode_it(monkeypatch) -> None:
+    import io
+
+    monkeypatch.setattr("sys.stdout", io.TextIOWrapper(io.BytesIO(), encoding="cp1252"))
+    head = p.rule("radf (minw = 19, lag = 0)")
+    assert head == "-- radf (minw = 19, lag = 0) " + "-" * 51
+    print(head)  # cp1252 encodes it
+
+
 def test_wide_table_wraps_at_80_columns() -> None:
     x = RootstampEst(
         rho=0.99472, se=0.013806, t_stat=-0.38371, n=99, rho_ci=(0.96766, 1.02178),
