@@ -128,13 +128,19 @@ cv = exuber.radf_crit(n=200)              # precomputed Monte Carlo critical val
 
 exuber.summary(res, cv)                   # statistics against 90/95/99% values
 exuber.diagnostics(res, cv)               # reject or not, per series
-exuber.datestamp(res, cv)                 # {'series1': [Episode(start=..., peak=..., end=...)]}
+exuber.datestamp(res, cv)                 # start, peak, end and duration of each episode
+exuber.autoplot(res, cv, data=y)          # needs pip install pyexuber[plot]
 ```
 
 `radf()` accepts a numpy array, a 1-D sequence, or any object with a
 `.to_numpy()` method, such as a pandas or polars DataFrame. Column names
 become series names, and a multi-column input also runs the panel tests
 (`bsadf_panel`, `gsadf_panel`).
+
+Results print as exuber prints them in R: a header line with the settings
+of the call, then a table. Each result is still a dataclass (or a dict for
+`summary()` and `datestamp()`), so its fields can be used directly.
+Positions are 0-based, so a date prints one lower than in R.
 
 ### Notes
 
