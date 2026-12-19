@@ -112,6 +112,26 @@ py::array_t<double> sim_sb(InArray y, InArray res, InArray coef, InArray init, i
   return to_numpy(out);
 }
 
+py::array_t<double> sim_gls_mc(int n, int min_win, int nrep, int transform,
+                               std::uint64_t seed, int nthreads) {
+  arma::mat out;
+  {
+    py::gil_scoped_release release;
+    out = exubercore::radf_gls_mc(n, min_win, nrep, transform, seed, nthreads);
+  }
+  return to_numpy(out);
+}
+
+py::array_t<double> radf_gls(InArray y, int min_win) {
+  const arma::vec yv = to_arma_vec(y);
+  arma::vec out;
+  {
+    py::gil_scoped_release release;
+    out = exubercore::radf_gls(yv, min_win);
+  }
+  return to_numpy(out);
+}
+
 py::array_t<double> radf_stat(py::array_t<double, py::array::c_style | py::array::forcecast> yxmat,
                                int min_win, int lag) {
   arma::mat m = to_arma_mat(yxmat);
@@ -146,4 +166,9 @@ PYBIND11_MODULE(_core, m) {
   m.def("sim_sb", &sim_sb, py::arg("y"), py::arg("res"), py::arg("coef"), py::arg("init"),
         py::arg("min_win"), py::arg("lag"), py::arg("nboot"), py::arg("seed"),
         py::arg("nthreads"), "Panel sieve bootstrap of Pavlidis et al. (2016): panel BSADF.");
+  m.def("radf_gls", &radf_gls, py::arg("y"), py::arg("min_win"),
+        "No-intercept recursive DF statistics of a levels series, in radf()'s layout.");
+  m.def("sim_gls_mc", &sim_gls_mc, py::arg("n"), py::arg("min_win"), py::arg("nrep"),
+        py::arg("transform"), py::arg("seed"), py::arg("nthreads"),
+        "radf_gls() of nrep random walks; transform 0 none, 1 signs, 2 demeaned signs.");
 }

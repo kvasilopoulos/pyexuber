@@ -21,6 +21,10 @@ def sim_wb_ps(
     seed: int,
     nthreads: int,
 ) -> npt.NDArray[np.float64]: ...
+def radf_gls(y: npt.NDArray[np.float64], min_win: int) -> npt.NDArray[np.float64]: ...
+def sim_gls_mc(
+    n: int, min_win: int, nrep: int, transform: int, seed: int, nthreads: int
+) -> npt.NDArray[np.float64]: ...
 def sim_sb(
     y: npt.NDArray[np.float64],
     res: npt.NDArray[np.float64],
