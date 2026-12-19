@@ -5,6 +5,7 @@
 #include <cstring>
 
 #include "exubercore/radf.hpp"
+#include "exubercore/sim.hpp"
 
 namespace py = pybind11;
 
@@ -44,6 +45,73 @@ py::array_t<double> to_numpy(const arma::vec& v) {
   return out;
 }
 
+// Column-major arma::mat -> C-ordered (rows, cols) numpy array.
+py::array_t<double> to_numpy(const arma::mat& m) {
+  py::array_t<double> out({m.n_rows, m.n_cols});
+  auto o = out.mutable_unchecked<2>();
+  for (arma::uword i = 0; i < m.n_rows; ++i)
+    for (arma::uword j = 0; j < m.n_cols; ++j) o(i, j) = m(i, j);
+  return out;
+}
+
+using InArray = py::array_t<double, py::array::c_style | py::array::forcecast>;
+
+arma::vec to_arma_vec(const InArray& arr) {
+  py::buffer_info buf = arr.request();
+  if (buf.ndim != 1) {
+    throw std::invalid_argument("expected a 1-D array");
+  }
+  arma::vec v(static_cast<arma::uword>(buf.shape[0]));
+  std::memcpy(v.memptr(), buf.ptr, v.n_elem * sizeof(double));
+  return v;
+}
+
+// The simulation loops of exubercore/sim.hpp. Each returns one column per
+// replication; the GIL is released while the threads run.
+py::array_t<double> sim_mc(int n, int min_win, int nrep, int lag, std::uint64_t seed,
+                           int nthreads) {
+  arma::mat out;
+  {
+    py::gil_scoped_release release;
+    out = exubercore::radf_mc(n, min_win, nrep, lag, seed, nthreads);
+  }
+  return to_numpy(out);
+}
+
+py::array_t<double> sim_wb(InArray y, int min_win, int nboot, int dist, std::uint64_t seed,
+                           int nthreads) {
+  const arma::vec yv = to_arma_vec(y);
+  arma::mat out;
+  {
+    py::gil_scoped_release release;
+    out = exubercore::radf_wb(yv, min_win, nboot, dist, seed, nthreads);
+  }
+  return to_numpy(out);
+}
+
+py::array_t<double> sim_wb_ps(InArray y, InArray phi, InArray eps, int tb, int min_win, int lag,
+                              int nboot, std::uint64_t seed, int nthreads) {
+  const arma::vec yv = to_arma_vec(y), phiv = to_arma_vec(phi), epsv = to_arma_vec(eps);
+  arma::mat out;
+  {
+    py::gil_scoped_release release;
+    out = exubercore::radf_wb_ps(yv, phiv, epsv, tb, min_win, lag, nboot, seed, nthreads);
+  }
+  return to_numpy(out);
+}
+
+py::array_t<double> sim_sb(InArray y, InArray res, InArray coef, InArray init, int min_win,
+                           int lag, int nboot, std::uint64_t seed, int nthreads) {
+  const arma::mat ym = to_arma_mat(y), resm = to_arma_mat(res), coefm = to_arma_mat(coef),
+                  initm = to_arma_mat(init);
+  arma::mat out;
+  {
+    py::gil_scoped_release release;
+    out = exubercore::radf_sb(ym, resm, coefm, initm, min_win, lag, nboot, seed, nthreads);
+  }
+  return to_numpy(out);
+}
+
 py::array_t<double> radf_stat(py::array_t<double, py::array::c_style | py::array::forcecast> yxmat,
                                int min_win, int lag) {
   arma::mat m = to_arma_mat(yxmat);
@@ -66,4 +134,16 @@ PYBIND11_MODULE(_core, m) {
         "columns are regressors, as produced by pyexuber._unroot(). Throws\n"
         "ValueError (from exubercore's std::invalid_argument) on a bad\n"
         "min_win/lag/shape combination.");
+  m.def("sim_mc", &sim_mc, py::arg("n"), py::arg("min_win"), py::arg("nrep"), py::arg("lag"),
+        py::arg("seed"), py::arg("nthreads"),
+        "radf() statistics of nrep driftless random walks, one column each.");
+  m.def("sim_wb", &sim_wb, py::arg("y"), py::arg("min_win"), py::arg("nboot"), py::arg("dist"),
+        py::arg("seed"), py::arg("nthreads"),
+        "Wild bootstrap of Harvey et al. (2016); dist 0 normal, 1 Rademacher, 2 Hafner.");
+  m.def("sim_wb_ps", &sim_wb_ps, py::arg("y"), py::arg("phi"), py::arg("eps"), py::arg("tb"),
+        py::arg("min_win"), py::arg("lag"), py::arg("nboot"), py::arg("seed"),
+        py::arg("nthreads"), "Wild bootstrap of Phillips & Shi (2020), eq. 19.");
+  m.def("sim_sb", &sim_sb, py::arg("y"), py::arg("res"), py::arg("coef"), py::arg("init"),
+        py::arg("min_win"), py::arg("lag"), py::arg("nboot"), py::arg("seed"),
+        py::arg("nthreads"), "Panel sieve bootstrap of Pavlidis et al. (2016): panel BSADF.");
 }

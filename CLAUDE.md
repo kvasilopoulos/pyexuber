@@ -3,14 +3,16 @@
 The Python edition of [exuber](../exuber): recursive right-tailed unit root
 tests for explosive time series, with critical values, date-stamping,
 monitoring and simulation. The statistic is the C++ `radf()` in
-[exubercore](../exubercore), reached through pybind11. The rest is pure
-Python and numpy code that mirrors the R side of `exuber`. It is distributed
-as `pyexuber` and imported as `exuber`.
+[exubercore](../exubercore), reached through pybind11, and so are the
+Monte Carlo and bootstrap replication loops (exubercore's `sim.hpp`, since
+v0.4.0). The rest is pure Python and numpy code that mirrors the R side of
+`exuber`. It is distributed as `pyexuber` and imported as `exuber`.
 
 **The package is more than a wrapper.** The docstring of
 `src/exuber/__init__.py` is the source of truth for scope, and it is kept
-current. It shows that the pure Python modules already port the Monte Carlo,
-wild-bootstrap and sieve-bootstrap critical values, date-stamping, several
+current. It shows that the package ports the Monte Carlo, wild-bootstrap
+and sieve-bootstrap critical values (their loops in C++, the rest in
+Python), date-stamping, several
 dating and monitoring procedures, the `diagnostics()` and `summary()` outputs
 and the bubble DGP simulators. Read that docstring for the current scope. It
 also lists what is deliberately deferred and explains why.
@@ -38,7 +40,7 @@ uv run ty check src/
 ```
 
 CMake fetches exubercore with `FetchContent` at a pinned tag (`EXUBERCORE_TAG`
-in `CMakeLists.txt`, currently `v0.3.1`). When you bump it, bump the pin in
+in `CMakeLists.txt`, currently `v0.4.0`). When you bump it, bump the pin in
 `exuber` at the same time, as the release notes in exubercore/CLAUDE.md
 describe.
 
