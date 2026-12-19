@@ -454,7 +454,7 @@ def _radf_sb(
     # One replication draws a single set of residual indices for every
     # series, which keeps their cross-sectional dependence. The recursion
     # keeps the fitted intercept, so the bootstrap carries the drift of the
-    # data, as radf() sees it (exuber 2.0.1). exubercore returns the panel
+    # data, as radf() sees it (exuber 2.1.0). exubercore returns the panel
     # BSADF, the mean of the series' BSADF paths, one column per replication.
     rng = np.random.default_rng(seed)
     bsadf_panel = _core.sim_sb(
