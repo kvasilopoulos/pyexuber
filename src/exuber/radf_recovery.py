@@ -19,8 +19,7 @@ from dataclasses import dataclass
 import numpy as np
 
 from exuber import _print as p
-from exuber._unroot import unroot
-from exuber.cv import PCNT
+from exuber.cv import _ALL_THREADS, PCNT, _sim_seed
 from exuber.datestamp import SIG_IDX, _stamp
 from exuber.radf import _to_2d_array, psy_minw, radf
 
@@ -55,30 +54,25 @@ def _radf_recovery_mc(
     from . import _core  # lazy: see radf.py's radf() for why
 
     minw = minw if minw is not None else psy_minw(n)
-    rng = np.random.default_rng(seed)
     n_minw = n - minw - lag
-
-    badf = np.empty((n_minw, nrep))
-    gsadf = np.empty(nrep)
-    for i in range(nrep):
-        y = np.cumsum(rng.normal(size=n))[::-1]  # reversed null path (see the module docstring)
-        yxmat = unroot(y, lag=lag)
-        result = _core.radf_stat(yxmat, minw, lag)
-        badf[:, i] = result[:n_minw]
-        gsadf[i] = result[n_minw + 2]
-    return badf, gsadf, minw
+    # A reversed random walk is a random walk plus a constant, which the
+    # intercept removes, so the forward Monte Carlo loop simulates the
+    # reverse statistic exactly (see radf_recovery_cv()).
+    rng = np.random.default_rng(seed)
+    res = _core.sim_mc(n, minw, nrep, lag, _sim_seed(rng), _ALL_THREADS)
+    return res[:n_minw], res[n_minw + 2], minw
 
 
 def radf_recovery_cv(
     n: int, minw: int | None = None, nrep: int = 1000, seed: int | None = None, lag: int = 0
 ) -> RadfRecoveryCv:
     """Monte Carlo critical values for radf_recovery()'s reverse-time bsadf
-    statistic, calibrated to Phillips & Shi (2014)'s own (different from
-    the forward test's) null limiting distribution: reversal induces an
-    endogeneity between the reverse-time regressor and its own innovation
-    with no forward-regression analogue (see this module's docstring), so
-    reusing radf_mc_cv()'s forward critical values would be a mismatched
-    boundary, not an approximation of known quality.
+    statistic. Under the null a reversed random walk is a random walk plus a
+    constant, and the intercept in every window regression removes the
+    constant, so the reverse statistic has the null distribution of the
+    forward one and this runs radf_mc_cv()'s simulation. It returns the
+    reverse GSADF critical value that gates the dating and the bsadf
+    boundary in reverse time.
     """
     badf, gsadf, minw = _radf_recovery_mc(n, minw, nrep, seed, lag)
     bsadf_cv = np.quantile(np.maximum.accumulate(badf, axis=0), PCNT, axis=1).T
@@ -122,7 +116,7 @@ def _recovery_dates_from_bsadf(
     or the C++ extension, in the same way that datestamp() operates on a
     pre-computed RadfResult or RadfCv).
 
-    Locates the first run of exceedances of the reversal-calibrated
+    Locates the first run of exceedances of the radf_recovery_cv()
     boundary that lasts at least min_duration periods. Its start is the
     market recovery date f_r, and the down-crossing that ends it is the
     crisis origination date f_c in the original series. The GSADF gate is
@@ -176,16 +170,16 @@ def radf_recovery(
 ) -> RadfRecoveryResult:
     """Reverse-regression dating of crisis origination and market recovery
     (Phillips & Shi 2014). Reverses the series, runs radf()'s existing
-    bsadf recursion on it, and locates the first up-crossing of a
-    reversal-calibrated critical value boundary (market recovery, f_r)
+    bsadf recursion on it, and locates the first up-crossing of
+    the critical value boundary of radf_recovery_cv() (market recovery, f_r)
     followed by the next down-crossing (crisis/collapse origination in
     the original series, f_c), then maps both back to the original time
     index. f_c <= f_r always, by construction, when both are identified.
 
     A series is dated only when the GSADF of the reversed series exceeds
     its critical value. The date-by-date boundary is pointwise, so a random
-    walk crosses it somewhere in about 29% of samples at n=100 and 95%, the
-    same rate as the forward boundary. The gate brings that back to the
+    walk crosses it somewhere in about a quarter of samples at n=100 and
+    95%, as with the forward boundary. The gate brings that back to the
     nominal level, as datestamp() does for series that do not reject.
 
     min_duration is the minimum duration L_T of Phillips & Shi (eq. 5-6).

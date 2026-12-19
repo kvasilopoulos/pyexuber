@@ -6,6 +6,8 @@
 
 - `radf_mc_cv()`, `radf_wb_cv()`, `radf_wb_ps_cv()`, `radf_sb_cv()` and their `_distr()` versions run their replications in exubercore v0.4.0 (C++) on every hardware thread, the same code that exuber calls. A given `seed` therefore gives different draws than in 0.2.0. It still reproduces the results across runs, and the number of threads does not change them. At n = 100 with 2,000 replications on 8 threads, exuber's versions of these functions became 5 to 14 times faster with the same change. For the same integer seed passed to exubercore, exuber and pyexuber now return the same numbers.
 
+- `radf_recovery_cv()` runs the forward Monte Carlo loop of `radf_mc_cv()`. Its docstring said the reverse-regression statistic has a different null distribution. It has the same one: a reversed random walk is a random walk plus a constant, which the intercept of every window regression removes.
+
 ### Bug fixes
 
 - `radf_sb_cv()` and `radf_sb_distr()` again include the intercept of the sieve regression in the bootstrap process, as exuber 2.0.1 does. Version 0.2.0 left it out, which made the panel test oversized: in exuber's checks, the panel GSADF test at the 5% level rejected 10%, 17% and 24% of panels of 2, 5 and 10 driftless random walks (n = 100), and 41%, 69% and 92% of the same panels with a drift of 0.2 per period. With the intercept the rejection rate is between 4.0% and 5.0% in all six cases.
