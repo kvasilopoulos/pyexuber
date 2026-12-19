@@ -40,7 +40,7 @@ uv run ty check src/
 ```
 
 CMake fetches exubercore with `FetchContent` at a pinned tag (`EXUBERCORE_TAG`
-in `CMakeLists.txt`, currently `v0.5.0`). When you bump it, bump the pin in
+in `CMakeLists.txt`, currently `v0.5.1`). When you bump it, bump the pin in
 `exuber` at the same time, as the release notes in exubercore/CLAUDE.md
 describe.
 
