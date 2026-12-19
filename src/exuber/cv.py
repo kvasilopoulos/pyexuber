@@ -285,35 +285,27 @@ def radf_wb_distr(
 
 
 def _wb_dgp_ps(
-    y: np.ndarray, fit: AdfRes, adflag: int, rng: np.random.Generator, tb: int | None
+    y: np.ndarray, fit: AdfRes, rng: np.random.Generator, tb: int | None
 ) -> np.ndarray:
-    """Port of R's radf_wb_dgp_ps(): resamples the residuals of adf_res()'s
-    null AR(adflag) fit to build one bootstrap replicate of y.
-
-    Faithful port note: for adflag == 0, R's loop `for (i in
-    (adflag+1):(nr-1))` never assigns `dyb[nr]` (R is 1-indexed, so the
-    last element of `dyb` is left at its initial 0). We reproduce this
-    and do not "fix" it, because it is the bootstrap DGP that exuber
-    actually uses.
-    """
-    beta, eps = fit.beta, fit.res
+    """One bootstrap series from Step 2 of Phillips & Shi (2020), eq. 19, as
+    R's radf_wb_dgp_ps() builds it: dy*_t = sum_j phi_j dy*_{t-j} + w_t e_l,
+    with w_t ~ N(0,1), e_l drawn with replacement from all the residuals of
+    the full-sample null fit, and initial values from the data. The AR order
+    is the fitted one (adflag, or the lag aic/bic selected). The series has
+    tb observations when tb is given, else as many as y."""
+    phi, eps = fit.beta[1:], fit.res
+    p = len(phi)
     dy = np.diff(y)
     nr = len(dy) if tb is None else tb - 1
 
-    r_n = rng.integers(0, nr - adflag, size=nr - adflag)
-    wn = rng.normal(size=nr)
+    r_n = rng.integers(0, len(eps), size=nr - p)
+    wn = rng.normal(size=nr - p)
 
     dyb = np.zeros(nr)
-    if adflag > 0:
-        dyb[:adflag] = dy[:adflag]
-        x = np.zeros((nr - 1, adflag))
-        for i in range(adflag, nr - 1):
-            for k in range(1, adflag + 1):
-                x[i, k - 1] = dyb[i - k]
-            dyb[i] = x[i, :] @ beta[1:] + wn[i - adflag] * eps[r_n[i - adflag]]
-    else:
-        for i in range(0, nr - 1):
-            dyb[i] = wn[i] * eps[r_n[i]]
+    dyb[:p] = dy[:p]
+    for i in range(p, nr):
+        ar = float(phi @ dyb[i - p : i][::-1]) if p > 0 else 0.0
+        dyb[i] = ar + wn[i - p] * eps[r_n[i - p]]
 
     return np.cumsum(np.concatenate(([y[0]], dyb)))
 
@@ -333,7 +325,9 @@ def _radf_wb_ps(
     nr_full, nc = y.shape
     minw = minw if minw is not None else psy_minw(nr_full)
     nr = tb if tb is not None else nr_full
-    pointer = nr - minw
+    # The bootstrap statistics use adflag lags, as radf(lag=adflag) does on
+    # the data (Step 3 of Phillips & Shi 2020), so the sequences are as long.
+    pointer = nr - minw - adflag
     rng = np.random.default_rng(seed)
 
     adf = np.empty((nboot, nc))
@@ -348,9 +342,9 @@ def _radf_wb_ps(
         # the same result.
         fit = adf_res(y[:, j], adflag=adflag, type=type)
         for i in range(nboot):
-            ystar = _wb_dgp_ps(y[:, j], fit, adflag, rng, tb)
-            yxmat = unroot(ystar)
-            result = _core.radf_stat(yxmat, minw, 0)
+            ystar = _wb_dgp_ps(y[:, j], fit, rng, tb)
+            yxmat = unroot(ystar, lag=adflag)
+            result = _core.radf_stat(yxmat, minw, adflag)
             badf[:, i, j] = result[:pointer]
             adf[i, j] = result[pointer]
             sadf[i, j] = result[pointer + 1]
@@ -359,7 +353,8 @@ def _radf_wb_ps(
 
     return {
         "adf": adf, "sadf": sadf, "gsadf": gsadf, "badf": badf, "bsadf": bsadf,
-        "minw": minw, "n": nr_full, "pointer": pointer, "series_names": columns,
+        "minw": minw, "n": nr_full, "lag": adflag, "pointer": pointer,
+        "series_names": columns,
     }
 
 
@@ -387,7 +382,7 @@ def radf_wb_ps_cv(
     if tb is not None:
         # Training-window mode: badf/bsadf cv collapse to the (constant)
         # adf/gsadf cv repeated over the full-sample pointer length.
-        full_pointer = r["n"] - r["minw"]
+        full_pointer = r["n"] - r["minw"] - r["lag"]
         nc = sadf_cv.shape[0]
         badf_cv = np.empty((full_pointer, 3, nc))
         bsadf_cv = np.empty((full_pointer, 3, nc))
@@ -398,7 +393,7 @@ def radf_wb_ps_cv(
     return RadfCv(
         adf_cv=adf_cv, sadf_cv=sadf_cv, gsadf_cv=gsadf_cv, badf_cv=badf_cv, bsadf_cv=bsadf_cv,
         method="Wild Bootstrap (Phillips-Shi)", minw=r["minw"], n=r["n"], iter=nboot,
-        series_names=r["series_names"],
+        lag=r["lag"], series_names=r["series_names"],
     )
 
 

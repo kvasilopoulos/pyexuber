@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Bug fixes
+
+- `radf_wb_ps_cv()` and `radf_wb_ps_distr()` now follow the bootstrap of Phillips & Shi (2020) in four places where they did not, as exuber 2.0.1 does. The bootstrap statistics are computed with `adflag` lags, as Step 3 of the paper and `radf(lag=adflag)` on the data are. They used to be computed without lags whatever `adflag` was, which put the critical values far too high when the differences are autocorrelated. `badf_cv` and `bsadf_cv` are now `adflag` rows shorter, the same length as the sequences of `radf(lag=adflag)`, and `RadfCv.lag` records the lag. Every period of a bootstrap series is drawn, where the last change used to be left at zero. With `tb`, the residuals are drawn from the fit to the whole sample, as Step 2 says, and no longer from its first `tb - 1 - adflag` residuals only. `type="aic"` and `type="bic"` no longer fail when the selected lag is below `adflag`.
+
 ## 0.2.0 (2026-12-18)
 
 ### Changes that can break existing code

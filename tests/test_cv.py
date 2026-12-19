@@ -7,8 +7,10 @@ see test_lagselect.py."""
 import numpy as np
 import pytest
 
+from exuber._lagselect import adf_res
 from exuber.cv import (
     _wb_dgp_hlst,
+    _wb_dgp_ps,
     radf_mc_cv,
     radf_mc_distr,
     radf_sb_cv,
@@ -111,6 +113,52 @@ def test_radf_wb_ps_cv_tb_mode_collapses_badf_bsadf():
     assert cv.badf_cv.shape == (pointer_full, 3, 1)
     np.testing.assert_allclose(cv.badf_cv[0, :, 0], cv.sadf_cv[0, :])
     np.testing.assert_allclose(cv.bsadf_cv[0, :, 0], cv.gsadf_cv[0, :])
+
+
+@pytest.mark.parametrize("adflag", [0, 2])
+@pytest.mark.parametrize("tb", [None, 40])
+def test_wb_dgp_ps_is_eq19(adflag, tb):
+    """Step 2 of Phillips & Shi (2020), written out independently: every
+    period is drawn, and the residuals come from the whole sample also with tb."""
+    y = np.cumsum(np.random.default_rng(4).normal(size=80))
+    fit = adf_res(y, adflag=adflag)
+    ours = _wb_dgp_ps(y, fit, np.random.default_rng(9), tb)
+
+    rng = np.random.default_rng(9)
+    dy = np.diff(y)
+    nr = len(dy) if tb is None else tb - 1
+    idx = rng.integers(0, len(fit.res), size=nr - adflag)
+    w = rng.normal(size=nr - adflag)
+    dyb = np.concatenate((dy[:adflag], np.zeros(nr - adflag)))
+    for i in range(adflag, nr):
+        lags = sum(fit.beta[1 + k] * dyb[i - 1 - k] for k in range(adflag))
+        dyb[i] = lags + w[i - adflag] * fit.res[idx[i - adflag]]
+    np.testing.assert_allclose(ours, np.cumsum(np.concatenate(([y[0]], dyb))))
+    assert len(ours) == (tb if tb is not None else len(y))
+    assert ours[-1] != ours[-2]
+
+
+def test_wb_dgp_ps_selected_lag_below_adflag():
+    """With aic/bic the AR order is the selected lag, which can be below adflag."""
+    y = np.cumsum(np.random.default_rng(1).normal(size=100))
+    fit = adf_res(y, adflag=4, type="bic")
+    assert len(fit.beta) - 1 < 4
+    ystar = _wb_dgp_ps(y, fit, np.random.default_rng(2), None)
+    assert len(ystar) == len(y)
+
+
+def test_radf_wb_ps_cv_lagged_statistics_match_radf():
+    """The bootstrap statistics use adflag lags, so the sequences are as long as
+    those of radf(lag=adflag)."""
+    from exuber.radf import radf
+
+    data = np.cumsum(np.random.default_rng(6).normal(size=80))
+    rd = radf(data, lag=2)
+    cv = radf_wb_ps_cv(data, nboot=20, adflag=2, seed=1)
+    assert cv.lag == 2
+    assert cv.bsadf_cv.shape[0] == rd.bsadf.shape[0]
+    cv_tb = radf_wb_ps_cv(data, nboot=20, adflag=2, tb=50, seed=1)
+    assert cv_tb.badf_cv.shape[0] == rd.badf.shape[0]
 
 
 def test_radf_wb_ps_distr_shapes():
