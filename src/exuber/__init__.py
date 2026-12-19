@@ -8,9 +8,10 @@ The package contains the following parts.
   - radf_mc_cv/distr, radf_wb_cv/distr (HLST wild bootstrap),
     radf_wb_ps_cv/distr (Phillips-Shi wild bootstrap variant) and
     radf_sb_cv/distr (sieve bootstrap) give critical values and
-    distributions. They are written in Python and numpy, because they are
-    driven by a random number generator, and they mirror exuber's R code
-    around the same core statistic. lag_select() and adf_res() (in
+    distributions. Their replications run in exubercore's C++ (sim.hpp) on
+    every hardware thread, the same code that exuber calls. The argument
+    handling, the fits that feed the bootstraps and the quantiles are
+    Python and numpy and mirror exuber's R code. lag_select() and adf_res() (in
     exuber._lagselect, internal) are deterministic, and we verified them
     bit for bit against R.
   - The sim_*() functions in sim.py simulate bubble DGPs. They are not
@@ -87,12 +88,11 @@ datestamp(option="svadf").
 What is not ported, and why, is listed in the parity table at
 https://exuber.kvasilopoulos.com/replication/parity.
 
-Note on radf_sb_cv/distr. The bootstrap DGP in this port prepends the full
-initmat[j, :] in reverse. R originally used initmat[j, lag:1], which is one
-element short of the lag + 1 values that the recursive AR filter needs when
-lag > 0. R's rule of dropping index 0 made `lag:1` correct only at lag = 0.
-This was a real bug in exuber's own R/radf_sb.R, and it has since been fixed
-upstream (initmat[j, (lag + 1):1]). See `_radf_sb` in cv.py.
+Note on radf_sb_cv/distr. The bootstrap process starts from all lag + 1
+initial differences that the recursive AR filter needs. exuber's R code once
+used initmat[j, lag:1], one element short when lag > 0, and has since been
+fixed (initmat[j, (lag + 1):1]). exubercore's radf_sb() follows the fixed
+version.
 """
 
 from importlib.metadata import PackageNotFoundError

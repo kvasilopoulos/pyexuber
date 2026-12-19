@@ -25,9 +25,10 @@ pyexuber is distributed on PyPI as `pyexuber` and imported as `exuber`. It
 is the Python edition of the R package
 [exuber](https://github.com/kvasilopoulos/exuber), which is on CRAN, and it
 shares the C++ statistic [exubercore](https://github.com/kvasilopoulos/exubercore)
-with it. For the same input the two return the same numbers. The simulation,
-critical-value and dating code is written in Python and numpy, so it needs no
-R installation.
+with it. For the same input the two return the same numbers. The Monte Carlo
+and bootstrap replications also run in exubercore, on every hardware thread.
+The rest of the simulation, critical-value and dating code is written in
+Python and numpy, so it needs no R installation.
 
 ### Overview
 
@@ -150,10 +151,12 @@ Positions are 0-based, so a date prints one lower than in R.
 
 - **Critical values.** For a combination of `lag` and `n` outside the store,
   `radf_crit()` returns `None`. Use `radf_mc_cv()` instead.
-- **Reproducibility.** The simulators and bootstraps use numpy's `Generator`
-  and not R's random number generator. A given `seed` reproduces the same
-  draws across Python runs, but not the draws of the R function with the
-  same name.
+- **Reproducibility.** `radf_mc_cv()` and the bootstraps draw from
+  exubercore's generator, seeded through numpy's `Generator(seed)`. The bubble
+  simulators use numpy's `Generator` directly. A given `seed` reproduces the
+  same results across Python runs and numbers of threads, but not the draws of
+  the R function with the same name, which seeds exubercore from R's
+  generator.
 - **Numerics.** The statistic is built by sequential recursive updates, so
   for `lag > 0` the result may differ between compilers at about 1e-12. The
   tests use a tolerance of 1e-9 there. With `lag == 0` the result matches R

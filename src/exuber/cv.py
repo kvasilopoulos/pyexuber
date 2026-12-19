@@ -2,12 +2,16 @@
 R/radf_mc.R, R/radf_wb.R (both the HLST and the Phillips-Shi wild bootstrap
 variants) and R/radf_sb.R (the sieve bootstrap).
 
-Random numbers. The module uses numpy's Generator and not R's generator, so
-a given `seed` does not reproduce the draws of the R functions with the same
-names. See the RNG design note of exubercore and the module docstring of
-sim.py. lag_select() and adf_res() (_lagselect.py) are the exception. They
-are deterministic, use no random numbers, and we verified them bit for bit
-against R in docs/replication/volatility-robustness/radf_wb_ps_validation.R.
+Random numbers. The replications run in exubercore (sim.hpp) on every
+hardware thread, each with its own random-number stream. The `seed` argument
+seeds numpy's Generator, which draws the integer seed of each exubercore
+loop, so a `seed` reproduces the results on any number of threads. exuber
+gets its integer seeds from R's generator instead, so the same `seed` gives
+different draws in the two packages, while the same integer seed passed to
+exubercore gives the same numbers. lag_select() and adf_res()
+(_lagselect.py) are deterministic, use no random numbers, and we verified
+them bit for bit against R in
+docs/replication/volatility-robustness/radf_wb_ps_validation.R.
 """
 
 from dataclasses import dataclass
@@ -16,11 +20,17 @@ import numpy as np
 
 from exuber import _print as p
 from exuber._lagselect import AdfRes, adf_res, lag_select
-from exuber._unroot import _embed, unroot
+from exuber._unroot import _embed
 from exuber.radf import _to_2d_array, psy_minw
 
 PCNT = (0.9, 0.95, 0.99)
 _SIG = [90, 95, 99]
+_ALL_THREADS = 0  # exubercore runs the replications on every hardware thread
+
+
+def _sim_seed(rng: np.random.Generator) -> int:
+    """The integer seed of one exubercore simulation loop."""
+    return int(rng.integers(0, 2**63))
 
 
 def _iter_name(method: str) -> str:
@@ -107,26 +117,15 @@ def _radf_mc(n: int, minw: int | None = None, nrep: int = 1000, seed: int | None
     from . import _core  # lazy: see radf.py's radf() for why
 
     minw = minw if minw is not None else psy_minw(n)
-    rng = np.random.default_rng(seed)
     n_minw = n - minw
-
-    adf = np.empty(nrep)
-    sadf = np.empty(nrep)
-    gsadf = np.empty(nrep)
-    badf = np.empty((n_minw, nrep))
-    bsadf = np.empty((n_minw, nrep))
-
-    for i in range(nrep):
-        y = np.cumsum(rng.normal(size=n))
-        yxmat = unroot(y)
-        result = _core.radf_stat(yxmat, minw, 0)
-        badf[:, i] = result[:n_minw]
-        adf[i] = result[n_minw]
-        sadf[i] = result[n_minw + 1]
-        gsadf[i] = result[n_minw + 2]
-        bsadf[:, i] = result[n_minw + 3 :]
-
-    return {"adf": adf, "sadf": sadf, "gsadf": gsadf, "badf": badf, "bsadf": bsadf, "minw": minw}
+    # Driftless random walks y = cumsum(N(0, 1)), one column of radf()
+    # statistics per replication.
+    rng = np.random.default_rng(seed)
+    res = _core.sim_mc(n, minw, nrep, 0, _sim_seed(rng), _ALL_THREADS)
+    return {
+        "adf": res[n_minw], "sadf": res[n_minw + 1], "gsadf": res[n_minw + 2],
+        "badf": res[:n_minw], "bsadf": res[n_minw + 3 :], "minw": minw,
+    }
 
 
 def radf_mc_cv(
@@ -215,16 +214,16 @@ def _radf_wb_hlst(
     badf = np.empty((pointer, nboot, nc))
     bsadf = np.empty((pointer, nboot, nc))
 
+    # exubercore runs the process of _wb_dgp_hlst(): multipliers that are
+    # N(0, 1) (0), Rademacher (1) or Hafner's skewed ones (2).
+    dist = 2 if dist_skew else 1 if dist_rad else 0
     for j in range(nc):
-        for i in range(nboot):
-            ystar = _wb_dgp_hlst(y[:, j], dist_rad, rng, dist_skew)
-            yxmat = unroot(ystar)
-            result = _core.radf_stat(yxmat, minw, 0)
-            badf[:, i, j] = result[:pointer]
-            adf[i, j] = result[pointer]
-            sadf[i, j] = result[pointer + 1]
-            gsadf[i, j] = result[pointer + 2]
-            bsadf[:, i, j] = result[pointer + 3 :]
+        res = _core.sim_wb(y[:, j], minw, nboot, dist, _sim_seed(rng), _ALL_THREADS)
+        badf[:, :, j] = res[:pointer]
+        adf[:, j] = res[pointer]
+        sadf[:, j] = res[pointer + 1]
+        gsadf[:, j] = res[pointer + 2]
+        bsadf[:, :, j] = res[pointer + 3 :]
 
     return {
         "adf": adf, "sadf": sadf, "gsadf": gsadf, "badf": badf, "bsadf": bsadf,
@@ -337,19 +336,18 @@ def _radf_wb_ps(
     bsadf = np.empty((pointer, nboot, nc))
 
     for j in range(nc):
-        # adf_res() is deterministic in y[:, j], so we fit it once and reuse
-        # it across bootstrap draws. R recomputes it at every draw and gets
-        # the same result.
+        # adf_res() is deterministic in y[:, j], so it is fitted once per
+        # series. exubercore then runs the process of _wb_dgp_ps().
         fit = adf_res(y[:, j], adflag=adflag, type=type)
-        for i in range(nboot):
-            ystar = _wb_dgp_ps(y[:, j], fit, rng, tb)
-            yxmat = unroot(ystar, lag=adflag)
-            result = _core.radf_stat(yxmat, minw, adflag)
-            badf[:, i, j] = result[:pointer]
-            adf[i, j] = result[pointer]
-            sadf[i, j] = result[pointer + 1]
-            gsadf[i, j] = result[pointer + 2]
-            bsadf[:, i, j] = result[pointer + 3 :]
+        res = _core.sim_wb_ps(
+            y[:, j], fit.beta[1:], fit.res, tb if tb is not None else 0,
+            minw, adflag, nboot, _sim_seed(rng), _ALL_THREADS,
+        )
+        badf[:, :, j] = res[:pointer]
+        adf[:, j] = res[pointer]
+        sadf[:, j] = res[pointer + 1]
+        gsadf[:, j] = res[pointer + 2]
+        bsadf[:, :, j] = res[pointer + 3 :]
 
     return {
         "adf": adf, "sadf": sadf, "gsadf": gsadf, "badf": badf, "bsadf": bsadf,
@@ -418,21 +416,6 @@ def radf_wb_ps_distr(
 # -- Sieve bootstrap (Pavlidis et al. 2016 / Pedersen & Schuette 2020) ------
 
 
-def _filter_recursive(x: np.ndarray, coefs: np.ndarray, init: np.ndarray) -> np.ndarray:
-    """Port of R's stats::filter(x, coefs, method="recursive", init=init):
-    y[i] = x[i] + coefs @ [y[i-1], ..., y[i-p]]. `init` is in reverse time
-    order (init[0] = y[-1], the value immediately before x[0]), matching
-    R's own convention for `init`."""
-    p = len(coefs)
-    state = list(init[:p])
-    out = np.empty(len(x))
-    for i, xi in enumerate(x):
-        val = xi + float(np.dot(coefs, state))
-        out[i] = val
-        state = [val] + state[:-1]
-    return out
-
-
 def _radf_sb(
     data,
     minw: int | None,
@@ -454,8 +437,6 @@ def _radf_sb(
     if type != "fixed":
         lag = max(lag_select(y[:, j], criterion=type, max_lag=max_lag) for j in range(nc))
 
-    pointer = nr - minw - lag
-
     initmat = np.zeros((nc, 1 + lag))
     resmat = np.zeros((nr - 2 - lag, nc))
     coefmat = np.zeros((nc, 2 + lag))
@@ -470,33 +451,15 @@ def _radf_sb(
         coefmat[j, :] = coef
         resmat[:, j] = res
 
-    nres = resmat.shape[0]
+    # One replication draws a single set of residual indices for every
+    # series, which keeps their cross-sectional dependence. The recursion
+    # keeps the fitted intercept, so the bootstrap carries the drift of the
+    # data, as radf() sees it (exuber 2.0.1). exubercore returns the panel
+    # BSADF, the mean of the series' BSADF paths, one column per replication.
     rng = np.random.default_rng(seed)
-
-    bsadf_panel = np.empty((pointer, nboot))
-    for i in range(nboot):
-        # same time-resample index reused for every series in this draw,
-        # preserving cross-sectional dependence (matches R's radf_sb_).
-        boot_index = rng.integers(0, nres, size=nres)
-        bsadf_boot = np.zeros(pointer)
-        for j in range(nc):
-            boot_res = resmat[boot_index, j]
-            dboot_res = boot_res - boot_res.mean()
-            # Prepend is initmat[j] reversed to forward-time order (R's
-            # original `initmat[j, lag:1]` was short by one element for
-            # lag > 0. This was a real bug, which has since been fixed upstream
-            # in exuber/R/radf_sb.R as `initmat[j, (lag + 1):1]`. Here we use
-            # the same full lag+1 reversal).
-            prepend = initmat[j, :][::-1]
-            # No intercept in the DGP: the null is a driftless unit root (as in R).
-            filtered = _filter_recursive(dboot_res, coefmat[j, 1:], initmat[j, :])
-            dy_boot = np.concatenate([prepend, filtered])
-            y_boot = np.cumsum(np.concatenate(([y[0, j]], dy_boot)))
-            yxmat_boot = unroot(y_boot, lag)
-            aux_boot = _core.radf_stat(yxmat_boot, minw, lag)
-            bsadf_boot += aux_boot[-pointer:]
-        bsadf_panel[:, i] = bsadf_boot / nc
-
+    bsadf_panel = _core.sim_sb(
+        y, resmat, coefmat, initmat, minw, lag, nboot, _sim_seed(rng), _ALL_THREADS
+    )
     gsadf_panel = bsadf_panel.max(axis=0)
 
     return {
