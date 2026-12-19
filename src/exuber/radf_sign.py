@@ -3,14 +3,21 @@
 same file. See docs/volatility-robustness.md (root repo) for the formulas,
 the papers and the independent validation of this port.
 
-Random numbers. The module uses numpy's Generator and not R's generator, so a
-given `seed` does not reproduce the draws of R's radf_sign_cv() and
-radf_sign_dm_cv(). See the module docstring of sim.py.
+Random numbers. The critical values are simulated by exubercore's
+radf_gls_mc(), which R's radf_sign_cv() and radf_sign_dm_cv() also call. As
+for the other simulations (see the module docstring of cv.py), `seed` seeds
+numpy's Generator, which draws the integer seed of the loop, so the same
+`seed` gives different draws than in R.
 """
 
 import numpy as np
 
-from exuber._gls_dfstat import _grid_to_radf_result, _mc_cv_grid
+from exuber._gls_dfstat import (
+    TRANSFORM_SIGN,
+    TRANSFORM_SIGN_DEMEAN,
+    _grid_to_radf_result,
+    _mc_cv_grid,
+)
 from exuber.cv import RadfCv
 from exuber.radf import RadfResult, _to_2d_array, psy_minw
 
@@ -58,7 +65,7 @@ def radf_sign_cv(
     against the paper's Table 1 asymptotic sPWY/sPSY rows: (2.410, 2.734,
     3.248) and (2.933, 3.180, 3.655).
     """
-    return _mc_cv_grid(n, minw, nrep, seed, sign_transform, method="Sign-Based MC")
+    return _mc_cv_grid(n, minw, nrep, seed, TRANSFORM_SIGN, method="Sign-Based MC")
 
 
 def radf_sign_dm(data, minw: int | None = None) -> RadfResult:
@@ -82,5 +89,5 @@ def radf_sign_dm_cv(
     """Monte Carlo critical values for `radf_sign_dm()`. Pivotal like
     `radf_sign_cv()`, simulated once under a plain random walk."""
     return _mc_cv_grid(
-        n, minw, nrep, seed, sign_demean_transform, method="Sign-Based MC (demeaned)"
+        n, minw, nrep, seed, TRANSFORM_SIGN_DEMEAN, method="Sign-Based MC (demeaned)"
     )

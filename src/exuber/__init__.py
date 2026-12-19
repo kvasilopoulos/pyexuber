@@ -13,7 +13,9 @@ The package contains the following parts.
     handling, the fits that feed the bootstraps and the quantiles are
     Python and numpy and mirror exuber's R code. lag_select() and adf_res() (in
     exuber._lagselect, internal) are deterministic, and we verified them
-    bit for bit against R.
+    bit for bit against R. The statistic of radf_tt(), radf_sign() and
+    radf_sign_dm() (exubercore's radf_gls()) and the replications of their
+    critical values and of radf_recovery_cv() also run in exubercore.
   - The sim_*() functions in sim.py simulate bubble DGPs. They are not
     re-exported (see "Not re-exported" below). Import them directly, for
     example `from exuber.sim import sim_psy1`.

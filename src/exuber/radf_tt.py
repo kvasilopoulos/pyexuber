@@ -3,14 +3,14 @@ non-stationary volatility (Kurozumi, Skrobotov & Tsarev 2024). Ported from
 exuber's R/radf_tt.R. See docs/volatility-robustness.md (root repo) for the
 formulas, the papers and the independent validation of this port.
 
-Random numbers. The module uses numpy's Generator and not R's generator, so a
-given `seed` does not reproduce the draws of R's radf_tt_cv(). See the module
-docstring of sim.py.
+Random numbers. radf_tt_cv() is simulated by exubercore's radf_gls_mc(),
+which R's radf_tt_cv() also calls. As for the other simulations (see the
+module docstring of cv.py), the same `seed` gives different draws than in R.
 """
 
 import numpy as np
 
-from exuber._gls_dfstat import _grid_to_radf_result, _mc_cv_grid
+from exuber._gls_dfstat import TRANSFORM_NONE, _grid_to_radf_result, _mc_cv_grid
 from exuber.cv import RadfCv
 from exuber.radf import RadfResult, _to_2d_array, psy_minw
 
@@ -143,4 +143,4 @@ def radf_tt_cv(
     triple, quoted in the paper's footnote 4: for minw/n = 0.1, (10%, 5%,
     1%) = (2.319, 2.626, 3.223).
     """
-    return _mc_cv_grid(n, minw, nrep, seed, lambda y: y, method=TT_METHOD)
+    return _mc_cv_grid(n, minw, nrep, seed, TRANSFORM_NONE, method=TT_METHOD)
