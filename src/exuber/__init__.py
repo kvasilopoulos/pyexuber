@@ -18,8 +18,8 @@ The package contains the following parts.
     critical values and of radf_recovery_cv() also run in exubercore, as do
     the WLS statistic of radf_sbz() (radf_wls()), the bootstrap of
     radf_sbz_cv() and radf_sbz_union(), the Monte Carlo of radf_common_cv(),
-    the null draws of quantile_test() and the asymptotic boundary of
-    monitor_quantile().
+    the null draws of quantile_test(), and the quantile-regression statistic
+    and both boundaries of quantile_test() and monitor_quantile().
   - The sim_*() functions in sim.py simulate bubble DGPs. They are not
     re-exported (see "Not re-exported" below). Import them directly, for
     example `from exuber.sim import sim_psy1`.
