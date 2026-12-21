@@ -60,3 +60,15 @@ def sim_quantile_boundary(
     seed: int,
     nthreads: int,
 ) -> npt.NDArray[np.float64]: ...
+def quantile_stat_path(
+    y: npt.NDArray[np.float64], tau: float, min_win: int, qpsy: bool, nthreads: int
+) -> npt.NDArray[np.float64]: ...
+def sim_quantile_boot(
+    y: npt.NDArray[np.float64],
+    tau: float,
+    min_win: int,
+    nboot: int,
+    qpsy: bool,
+    seed: int,
+    nthreads: int,
+) -> npt.NDArray[np.float64]: ...

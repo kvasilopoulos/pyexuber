@@ -174,6 +174,28 @@ py::array_t<double> sim_quantile_boundary(int n, int min_win, int nrep, InArray 
   return to_numpy(out);
 }
 
+py::array_t<double> quantile_stat_path(InArray y, double tau, int min_win, bool qpsy,
+                                       int nthreads) {
+  const arma::vec yv = to_arma_vec(y);
+  arma::vec out;
+  {
+    py::gil_scoped_release release;
+    out = exubercore::quantile_stat_path(yv, tau, min_win, qpsy, nthreads);
+  }
+  return to_numpy(out);
+}
+
+py::array_t<double> sim_quantile_boot(InArray y, double tau, int min_win, int nboot, bool qpsy,
+                                      std::uint64_t seed, int nthreads) {
+  const arma::vec yv = to_arma_vec(y);
+  arma::vec out;
+  {
+    py::gil_scoped_release release;
+    out = exubercore::quantile_boundary_boot(yv, tau, min_win, nboot, qpsy, seed, nthreads);
+  }
+  return to_numpy(out);
+}
+
 py::array_t<double> radf_stat(py::array_t<double, py::array::c_style | py::array::forcecast> yxmat,
                                int min_win, int lag) {
   arma::mat m = to_arma_mat(yxmat);
@@ -224,4 +246,10 @@ PYBIND11_MODULE(_core, m) {
   m.def("sim_quantile_boundary", &sim_quantile_boundary, py::arg("n"), py::arg("min_win"),
         py::arg("nrep"), py::arg("delta"), py::arg("qpsy"), py::arg("seed"), py::arg("nthreads"),
         "Null path suprema of delta*Q + sqrt(1 - delta^2)*Z, one row per delta.");
+  m.def("quantile_stat_path", &quantile_stat_path, py::arg("y"), py::arg("tau"),
+        py::arg("min_win"), py::arg("qpsy"), py::arg("nthreads"),
+        "QPWY or QPSY statistic path of Wu, Shi & Wu (2025), n - min_win entries.");
+  m.def("sim_quantile_boot", &sim_quantile_boot, py::arg("y"), py::arg("tau"),
+        py::arg("min_win"), py::arg("nboot"), py::arg("qpsy"), py::arg("seed"),
+        py::arg("nthreads"), "Largest QPWY or QPSY statistic of each bootstrap path.");
 }
