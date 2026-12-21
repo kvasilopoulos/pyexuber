@@ -31,8 +31,11 @@ discarded values would change nothing, so the burn-in is left out. Each
 replicate costs one full statistic path, O(T) QR fits for QPWY and O(T^2) for
 QPSY.
 
-Random numbers. The module uses numpy's Generator and not R's generator. See
-the module-level note of quantile_test().
+Random numbers. The asymptotic boundary is simulated by exubercore's
+quantile_boundary_mc(), which R's monitor_quantile() also calls, and `seed`
+seeds numpy's Generator, which draws the integer seed of that loop (see the
+module docstring of cv.py). The bootstrap boundary resamples with numpy's
+Generator. Either way the same `seed` gives different draws than in R.
 """
 
 import warnings
@@ -40,8 +43,10 @@ from dataclasses import dataclass
 
 import numpy as np
 
+from exuber import _core
 from exuber import _print as p
 from exuber._monitor_common import _assert_sig_lvl, _quantile_narm
+from exuber.cv import _ALL_THREADS, _sim_seed
 from exuber.quantile_test import _quantile_check_density, _quantile_regression_fit
 from exuber.radf import _to_2d_array, psy_minw
 
@@ -80,31 +85,13 @@ def _quantile_boundary_sim(
     sup over the monitoring path of delta*Q + sqrt(1-delta^2)*Z. Windows
     are over the n-1 regression pairs (y_{t-1}, dy_t); window (lo, hi] of
     pairs <-> y[lo:hi+1], so QPWY's window [0, r) is (0, r-1] and QPSY's
-    [r1, r) is (r1, r-1]."""
-    npairs = n - 1
-    hi = np.arange(minw, npairs + 1)[None, :]
-    lo = (np.zeros(1, dtype=int) if not qpsy else np.arange(npairs - minw + 1))[:, None]
-    valid = hi - lo >= minw
-    length = np.where(valid, hi - lo, 1)
-
-    def win(cs: np.ndarray) -> np.ndarray:
-        return cs[hi] - cs[lo]
-
-    def mk(v: np.ndarray) -> np.ndarray:
-        return np.concatenate([[0.0], np.cumsum(v)])
-
-    out = np.empty((nrep, len(delta)))
-    for i in range(nrep):
-        e = rng.normal(size=npairs)
-        v = rng.normal(size=npairs)
-        x = np.concatenate([[0.0], np.cumsum(e)])[:npairs]  # y_{t-1}
-        sx = win(mk(x))
-        sxx = np.where(valid, win(mk(x**2)) - sx**2 / length, 1.0)
-        q = (win(mk(x * e)) - sx * win(mk(e)) / length) / np.sqrt(sxx)
-        z = (win(mk(x * v)) - sx * win(mk(v)) / length) / np.sqrt(sxx)
-        for j, d in enumerate(delta):
-            out[i, j] = (d * q + np.sqrt(1 - d**2) * z)[valid].max()
-    return out
+    [r1, r) is (r1, r-1]. The replications run in exubercore's
+    quantile_boundary_mc(), whose test suite checks them against a
+    brute-force fit of every window."""
+    delta = np.asarray(delta, dtype=float)
+    return _core.sim_quantile_boundary(
+        n, minw, nrep, delta, qpsy, _sim_seed(rng), _ALL_THREADS
+    ).T
 
 
 def _quantile_boundary_boot(
@@ -198,8 +185,8 @@ def monitor_quantile(
     package QPSY takes tens of seconds per replicate at n = 200, so use the
     bootstrap with QPSY only for short series or a small `nrep`.
 
-    Random numbers: the function uses numpy's Generator and not R's generator.
-    See the module-level note of quantile_test().
+    Random numbers: the same `seed` gives different draws than in R. See the
+    module docstring.
     """
     if type not in ("qpwy", "qpsy"):
         raise ValueError("type must be 'qpwy' or 'qpsy'")

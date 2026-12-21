@@ -1,7 +1,8 @@
 """Tests for exuber.monitor_quantile.monitor_quantile(). The point
 statistics are deterministic and cross-checked against R (within the
-IRLS-vs-simplex QR tolerance); the boundary simulation is pure numpy, so
-the whole call runs without the compiled `_core` extension."""
+IRLS-vs-simplex QR tolerance). The asymptotic boundary is simulated by
+exubercore's quantile_boundary_mc(), so those tests need the compiled
+`_core` extension."""
 
 import numpy as np
 import pytest
@@ -46,24 +47,10 @@ def test_monitor_quantile_rejects_bad_args():
         monitor_quantile(Y42, sig_lvl=80, nrep=5)
 
 
-def test_quantile_boundary_sim_matches_brute_force():
-    n, minw, delta = 30, 8, np.array([0.3, 0.9])
-    for qpsy in (False, True):
-        sim = _quantile_boundary_sim(n, minw, 2, delta, qpsy, np.random.default_rng(11))
-        rng = np.random.default_rng(11)
-        for i in range(2):
-            e = rng.normal(size=n - 1)
-            v = rng.normal(size=n - 1)
-            x = np.concatenate([[0.0], np.cumsum(e)])[: n - 1]
-            u = []
-            for hi in range(minw, n):
-                for lo in range(hi - minw + 1) if qpsy else [0]:
-                    xb = x[lo:hi] - x[lo:hi].mean()
-                    s = np.sqrt(np.sum(xb**2))
-                    q = np.sum(xb * e[lo:hi]) / s
-                    z = np.sum(xb * v[lo:hi]) / s
-                    u.append(delta * q + np.sqrt(1 - delta**2) * z)
-            np.testing.assert_allclose(sim[i], np.max(u, axis=0), atol=1e-8)
+# The brute-force check of the boundary simulation (every window fitted
+# directly, on the same draws) lives in exubercore's tests/test_sim.cpp,
+# where quantile_boundary_mc() runs: its draws come from its own generator,
+# which numpy cannot reproduce.
 
 
 def test_boundary_treats_z_as_a_process():
