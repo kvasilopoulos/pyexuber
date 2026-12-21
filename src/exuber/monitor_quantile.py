@@ -31,11 +31,16 @@ discarded values would change nothing, so the burn-in is left out. Each
 replicate costs one full statistic path, O(T) QR fits for QPWY and O(T^2) for
 QPSY.
 
+C++. The statistic paths (an exact quantile regression on every window) and
+the bootstrap replicates run in exubercore's quantile_stat_path() and
+quantile_boundary_boot(), the same code that R's monitor_quantile() calls, on
+every hardware thread. The statistic therefore matches R to rounding.
+
 Random numbers. The asymptotic boundary is simulated by exubercore's
-quantile_boundary_mc(), which R's monitor_quantile() also calls, and `seed`
-seeds numpy's Generator, which draws the integer seed of that loop (see the
-module docstring of cv.py). The bootstrap boundary resamples with numpy's
-Generator. Either way the same `seed` gives different draws than in R.
+quantile_boundary_mc() and the bootstrap by its quantile_boundary_boot().
+`seed` seeds numpy's Generator, which draws the integer seed of either loop
+(see the module docstring of cv.py), so the same `seed` gives different draws
+than in R.
 """
 
 import warnings
@@ -47,25 +52,16 @@ from exuber import _core
 from exuber import _print as p
 from exuber._monitor_common import _assert_sig_lvl, _quantile_narm
 from exuber.cv import _ALL_THREADS, _sim_seed
-from exuber.quantile_test import _quantile_check_density, _quantile_regression_fit
 from exuber.radf import _to_2d_array, psy_minw
 
 
-def _quantile_window_stat(yy: np.ndarray, tau: float) -> float:
-    """QR t-ratio on one window `yy` (WSW's QUr statistic, eq. 18),
-    density estimated from the window's own first differences."""
-    ylag = yy[:-1]
-    yresp = yy[1:]
-    _, alpha_hat = _quantile_regression_fit(yresp, ylag, tau)
-    _, f_hat = _quantile_check_density(yresp - ylag, tau)
-    y_pzy = np.sum((ylag - np.mean(ylag)) ** 2)
-    return float((f_hat / np.sqrt(tau * (1 - tau))) * np.sqrt(y_pzy) * (alpha_hat - 1))
-
-
 def _qpwy_stat_path(y: np.ndarray, tau: float, r_idx: np.ndarray) -> np.ndarray:
-    """QPWY_r(tau) for every window length r in `r_idx`, with the window fixed at
-    [0, r) (start=0, as in the badf convention of radf())."""
-    return np.array([_quantile_window_stat(y[:r], tau) for r in r_idx])
+    """QPWY_r(tau) for every window length r in `r_idx` (increasing, one apart),
+    with the window fixed at [0, r) (start=0, as in the badf convention of
+    radf()). The windows run in exubercore's quantile_stat_path()."""
+    m = int(r_idx[0]) - 1
+    path = _core.quantile_stat_path(y[: int(r_idx[-1])], tau, m, False, _ALL_THREADS)
+    return path[np.asarray(r_idx) - m - 1]
 
 
 def _qpsy_stat_path(y: np.ndarray, tau: float, r_idx: np.ndarray, minw: int) -> np.ndarray:
@@ -73,9 +69,8 @@ def _qpsy_stat_path(y: np.ndarray, tau: float, r_idx: np.ndarray, minw: int) -> 
     window starts 0, ..., r - minw - 1. Every window keeps at least minw
     regression observations, which is the floor of the first window of
     QPWY."""
-    return np.array(
-        [max(_quantile_window_stat(y[r1:r], tau) for r1 in range(r - minw)) for r in r_idx]
-    )
+    path = _core.quantile_stat_path(y[: int(r_idx[-1])], tau, minw, True, _ALL_THREADS)
+    return path[np.asarray(r_idx) - minw - 1]
 
 
 def _quantile_boundary_sim(
@@ -99,19 +94,11 @@ def _quantile_boundary_boot(
 ) -> np.ndarray:
     """Path maxima of the i.i.d. residual bootstrap (Algorithm 1 of the paper):
     resample the centred first differences, cumulate them, and recompute the
-    whole statistic path. Returns `nrep` maxima."""
-    n = len(y)
-    r_idx = np.arange(minw + 1, n + 1)
-    u = np.diff(y)
-    u = u - u.mean()
-    out = np.empty(nrep)
-    for i in range(nrep):
-        ystar = np.concatenate([[0.0], np.cumsum(rng.choice(u, size=n - 1, replace=True))])
-        path = (
-            _qpsy_stat_path(ystar, tau, r_idx, minw) if qpsy else _qpwy_stat_path(ystar, tau, r_idx)
-        )
-        out[i] = path.max()
-    return out
+    whole statistic path. Returns `nrep` maxima. The replicates run in
+    exubercore's quantile_boundary_boot()."""
+    return _core.sim_quantile_boot(
+        np.asarray(y, dtype=float), tau, minw, nrep, qpsy, _sim_seed(rng), _ALL_THREADS
+    )
 
 
 @dataclass
@@ -159,8 +146,8 @@ def monitor_quantile(
     convention); `type="qpsy"` also sup's over every window start (`bsadf`).
 
     The point statistic needs real QR fits, which cost O(T) for QPWY and O(T^2)
-    for QPSY. QPSY is slow: with the IRLS solver of this package it takes tens
-    of seconds per series at n = 200.
+    for QPSY. They run in exubercore on every hardware thread: QPSY takes
+    about 0.25 s per series at n = 400.
 
     Each series gets a single flat boundary, and not one value for each r. It is
     the quantile of the supremum of each simulated null path, built in the
@@ -168,11 +155,11 @@ def monitor_quantile(
     false-alarm rate.
 
     `boundary="asymptotic"` (the default) simulates the limiting null
-    distribution. It is well sized near the median (3.5-4.0% at a nominal 5%,
+    distribution. It is well sized near the median (3.5-5.0% at a nominal 5%,
     Gaussian and t3, tau = 0.5), but the small early windows oversize it away
-    from the median, QPSY badly even with Gaussian data (35% at tau = 0.9;
-    t3: 21% at tau = 0.8, 44% at 0.9; n = 100). QPWY with t3: 7.5-8.5% at
-    tau = 0.2/0.8, 12.5% at 0.9, n = 150. These are R's numbers; see
+    from the median, QPSY badly even with Gaussian data (37.5% at tau = 0.9;
+    t3: 24% at tau = 0.8, 47% at 0.9; n = 100). QPWY with t3: 6.5-9% at
+    tau = 0.2/0.8, 13.5% at 0.9, n = 150. These are R's numbers; see
     docs/alternative-paradigms.md. Using type="qpsy" with tau away from 0.5
     and the asymptotic boundary issues a UserWarning.
 
@@ -180,10 +167,9 @@ def monitor_quantile(
     resamples the centred first differences, rebuilds the whole statistic path
     on each resample and takes the quantile of the path maxima. `nrep` is then
     the number of bootstrap replicates. It follows the finite-sample null
-    distribution of the statistic and so corrects the oversizing above, but
-    each replicate costs a full statistic path. With the IRLS solver of this
-    package QPSY takes tens of seconds per replicate at n = 200, so use the
-    bootstrap with QPSY only for short series or a small `nrep`.
+    distribution of the statistic and so corrects the oversizing above. Each
+    replicate costs a full statistic path, and the replicates run in
+    exubercore on every hardware thread.
 
     Random numbers: the same `seed` gives different draws than in R. See the
     module docstring.
@@ -220,7 +206,7 @@ def monitor_quantile(
     if boundary == "asymptotic" and type == "qpsy" and abs(tau - 0.5) > 0.05:
         warnings.warn(
             "QPSY's asymptotic boundary is oversized away from the median in small samples "
-            '(21% at tau = 0.8 with t3 data, n = 100, nominal 5%); use boundary="bootstrap" '
+            '(24% at tau = 0.8 with t3 data, n = 100, nominal 5%); use boundary="bootstrap" '
             "for a boundary that follows the finite-sample distribution, see the "
             "docstring of monitor_quantile.",
             stacklevel=2,

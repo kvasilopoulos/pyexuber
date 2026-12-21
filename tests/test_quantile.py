@@ -12,7 +12,6 @@ from exuber.quantile_test import (
     _bw_nrd0,
     _quantile_adf_tstat,
     _quantile_check_density,
-    _quantile_regression_fit,
     quantile_test,
 )
 
@@ -42,41 +41,11 @@ def test_bw_nrd0_matches_closed_form():
     assert h == pytest.approx(expected)
 
 
-def test_quantile_regression_fit_matches_ols_at_tau_half_for_symmetric_errors():
-    # For symmetric, homoskedastic errors the tau=0.5 (median) QR fit and
-    # the OLS fit should closely agree -- a sanity check on the IRLS
-    # solver's convergence, not a formula-exact identity.
-    rng = np.random.default_rng(1)
-    n = 500
-    x = rng.normal(size=n)
-    y = 2.0 + 3.0 * x + rng.normal(size=n) * 0.5
-    a, b = _quantile_regression_fit(y, x, 0.5)
-    design = np.column_stack([np.ones(n), x])
-    ols_beta = np.linalg.lstsq(design, y, rcond=None)[0]
-    assert a == pytest.approx(ols_beta[0], abs=0.1)
-    assert b == pytest.approx(ols_beta[1], abs=0.05)
-
-
-def test_quantile_regression_fit_recovers_known_quantile_line():
-    # y = x + c, c the tau-th quantile of iid noise added on top --
-    # the QR fit at that tau should recover slope ~1 and the right offset.
-    rng = np.random.default_rng(2)
-    n = 2000
-    x = rng.uniform(-5, 5, size=n)
-    noise = rng.normal(size=n)
-    y = x + noise
-    tau = 0.75
-    a, b = _quantile_regression_fit(y, x, tau)
-    from statistics import NormalDist
-
-    expected_a = NormalDist().inv_cdf(tau)
-    assert b == pytest.approx(1.0, abs=0.05)
-    assert a == pytest.approx(expected_a, abs=0.1)
-
-
+# The R values below come from the unrounded series; Y42 keeps 10 decimals,
+# so the statistic can agree only to about 1e-8.
 def test_quantile_test_tstat_and_delta_match_r():
     res = quantile_test(Y42, tau=0.5, nrep=50, sig_lvl=95, seed=7)
-    assert res.tstat[0] == pytest.approx(-1.1087521367351, abs=1e-4)
+    assert res.tstat[0] == pytest.approx(-1.1087521367351, abs=1e-7)
     assert res.delta[0] == pytest.approx(0.7832341878, abs=1e-6)
     assert res.tau[0] == 0.5
 
@@ -84,7 +53,7 @@ def test_quantile_test_tstat_and_delta_match_r():
 def test_quantile_test_optimal_tau_matches_r():
     res = quantile_test(Y42, tau="optimal", nrep=50, sig_lvl=95, seed=7)
     assert res.tau[0] == pytest.approx(0.8)
-    assert res.tstat[0] == pytest.approx(-0.440485749709493, abs=1e-4)
+    assert res.tstat[0] == pytest.approx(-0.440485749709493, abs=1e-7)
 
 
 def test_quantile_test_rejects_bad_tau():

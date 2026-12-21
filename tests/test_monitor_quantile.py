@@ -1,8 +1,7 @@
 """Tests for exuber.monitor_quantile.monitor_quantile(). The point
-statistics are deterministic and cross-checked against R (within the
-IRLS-vs-simplex QR tolerance). The asymptotic boundary is simulated by
-exubercore's quantile_boundary_mc(), so those tests need the compiled
-`_core` extension."""
+statistics are deterministic and cross-checked against R; both packages
+compute them in exubercore. The statistic and both boundaries run in
+exubercore, so these tests need the compiled `_core` extension."""
 
 import numpy as np
 import pytest
@@ -25,7 +24,7 @@ def test_qpwy_stat_path_matches_r():
     expected_tail = np.array(
         [-1.128241465, -1.2210267401, -1.2384527008, -1.2255226955, -1.1087521367]
     )
-    np.testing.assert_allclose(stat[-5:], expected_tail, atol=1e-4)
+    np.testing.assert_allclose(stat[-5:], expected_tail, atol=1e-9)
 
 
 def test_qpwy_stat_path_last_value_matches_quantile_test_tstat():
@@ -98,25 +97,9 @@ def test_monitor_quantile_alarm_never_before_minw():
             assert res.alarm[0] >= 20
 
 
-def test_quantile_boundary_boot_matches_brute_force():
-    # Same generator state: resample the centred differences, cumulate, and take
-    # the path maximum of the per-window statistics.
-    y = Y42[:30]
-    minw, tau = 8, 0.7
-    r_idx = np.arange(minw + 1, len(y) + 1)
-    u = np.diff(y)
-    u = u - u.mean()
-    for qpsy in (False, True):
-        got = _quantile_boundary_boot(y, tau, minw, 3, qpsy, np.random.default_rng(12))
-        rng = np.random.default_rng(12)
-        want = []
-        for _ in range(3):
-            ys = np.concatenate([[0.0], np.cumsum(rng.choice(u, size=len(y) - 1, replace=True))])
-            path = (
-                _qpsy_stat_path(ys, tau, r_idx, minw) if qpsy else _qpwy_stat_path(ys, tau, r_idx)
-            )
-            want.append(path.max())
-        np.testing.assert_allclose(got, want, atol=1e-12)
+# The check that each bootstrap replicate is the largest statistic of its
+# resampled path lives in exubercore's tests/test_sim.cpp, where
+# quantile_boundary_boot() runs and regenerates the draws.
 
 
 def test_quantile_boundary_boot_ignores_the_series_level():

@@ -6,14 +6,10 @@ docs/alternative-paradigms.md, "Quantile-based detection". It is a single
 static test and not a recursive scan, so it compares with the single-shot
 `adf` statistic of radf() and not with its recursive `bsadf`.
 
-QR solver. No simplex or interior-point LP package (statsmodels, scipy) is a
-dependency of pyexuber, and adding one for a fit with a single predictor
-would be more than this module needs. None of the installed dependencies
-fits, and the fit itself is small. We therefore use iteratively reweighted
-least squares (IRLS) in plain numpy, which is the approach of Schlossmacher
-(1973) to the asymmetric L1 (check-function) loss. For continuous data
-without ties it converges to the exact QR solution, well within the
-tolerance of the tests of this module.
+QR solver. The statistic runs in exubercore's quantile_stat_path(), as in R:
+an exact quantile regression with one predictor (the line through two data
+points that no rotation about either of them improves), matched in
+exubercore's tests to quantreg's rq.fit(method = "br") to 1e-14.
 
 Random numbers. The null draws of Q come from exubercore's radf_mc(), as in
 R, and the normal draws z that mix with them from numpy's Generator. `seed`
@@ -61,28 +57,6 @@ def _quantile_check_density(u: np.ndarray, tau: float) -> tuple[float, float]:
     h = _bw_nrd0(u)
     f_hat = np.mean(_dnorm((b_tau - u) / h)) / h
     return b_tau, f_hat
-
-
-def _quantile_regression_fit(
-    y: np.ndarray, x: np.ndarray, tau: float, max_iter: int = 200, tol: float = 1e-10
-) -> tuple[float, float]:
-    """Fit y = a + b*x at quantile `tau` via IRLS: repeatedly weighted
-    least squares with weights 1/max(eps, |residual|) (asymmetric by
-    tau/1-tau on each side), which minimizes the check-function loss at
-    convergence. Returns (a, b)."""
-    n = len(y)
-    design = np.column_stack([np.ones(n), x])
-    beta = np.linalg.lstsq(design, y, rcond=None)[0]  # OLS start
-    for _ in range(max_iter):
-        resid = y - design @ beta
-        w = np.where(resid >= 0, tau, 1 - tau) / np.maximum(np.abs(resid), 1e-8)
-        wd = design * w[:, None]
-        beta_new = np.linalg.solve(design.T @ wd, design.T @ (w * y))
-        if np.max(np.abs(beta_new - beta)) < tol:
-            beta = beta_new
-            break
-        beta = beta_new
-    return float(beta[0]), float(beta[1])
 
 
 def _quantile_adf_tstat(y: np.ndarray) -> float:
@@ -179,7 +153,6 @@ def quantile_test(
     for j in range(nc):
         y = x[:, j]
         dy = y[1:] - y[:-1]
-        ylag = y[:-1]
 
         tau_j: float
         if tau == "optimal":
@@ -191,11 +164,9 @@ def quantile_test(
         if not (0 < tau_j < 1):
             raise ValueError("tau must be in (0, 1) or 'optimal'.")
 
-        _, alpha_hat = _quantile_regression_fit(y[1:], ylag, tau_j)
-
-        _, f_hat = _quantile_check_density(dy, tau_j)
-        y_pzy = np.sum((ylag - np.mean(ylag)) ** 2)
-        tstat_j = (f_hat / np.sqrt(tau_j * (1 - tau_j))) * np.sqrt(y_pzy) * (alpha_hat - 1)
+        # The full-sample window of the QPWY path: the quantile regression of
+        # y_t on (1, y_{t-1}) and the kernel density of the differences.
+        tstat_j = float(_core.quantile_stat_path(y, tau_j, n - 1, False, 1)[0])
 
         psi = tau_j - (dy < _quantile_narm(dy, tau_j)).astype(float)
         delta_j = float(np.clip(np.corrcoef(dy, psi)[0, 1], -1, 1))
