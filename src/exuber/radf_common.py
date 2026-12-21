@@ -1,13 +1,20 @@
 """Common-bubble detection by PCA and PSY (Chen, Phillips & Shi 2023). Ported
 from exuber's R/radf_common.R. See docs/multivariate.md for the evaluation
 that this code implements.
+
+Random numbers. radf_common_cv() runs its Monte Carlo in exubercore's
+radf_common_mc(), which R's radf_common_cv() also calls. As for the other
+simulations (see the module docstring of cv.py), `seed` seeds numpy's
+Generator, which draws the integer seed of the loop, so the same `seed`
+gives different draws than in R.
 """
 
 from dataclasses import dataclass
 
 import numpy as np
 
-from exuber.cv import PCNT, RadfCv
+from exuber import _core
+from exuber.cv import _ALL_THREADS, PCNT, RadfCv, _sim_seed
 from exuber.radf import RadfResult, _to_2d_array, psy_minw, radf
 
 
@@ -118,18 +125,14 @@ def radf_common_cv(
     rng = np.random.default_rng(seed)
     n_minw = n - minw
 
-    adf = np.empty(nrep)
-    sadf = np.empty(nrep)
-    gsadf = np.empty(nrep)
-    bsadf = np.empty((n_minw, nrep))
-
-    for i in range(nrep):
-        panel = np.cumsum(rng.normal(size=(n, N)), axis=0)
-        res = radf_common(panel, minw=minw)
-        adf[i] = res.adf[0]
-        sadf[i] = res.sadf[0]
-        gsadf[i] = res.gsadf[0]
-        bsadf[:, i] = res.bsadf[:, 0]
+    # exubercore's radf_common_mc(): N independent random walks, their first
+    # principal component and radf() on it, one column per replication in
+    # the layout of radf().
+    res = _core.sim_common_mc(n, N, minw, nrep, _sim_seed(rng), _ALL_THREADS)
+    adf = res[n_minw]
+    sadf = res[n_minw + 1]
+    gsadf = res[n_minw + 2]
+    bsadf = res[n_minw + 3 :]
 
     adf_cv = np.quantile(adf, PCNT)
     sadf_cv = np.quantile(sadf, PCNT)
