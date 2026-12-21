@@ -8,8 +8,8 @@ static test and not a recursive scan, so it compares with the single-shot
 
 QR solver. The statistic runs in exubercore's quantile_stat_path(), as in R:
 an exact quantile regression with one predictor (the line through two data
-points that no rotation about either of them improves), matched in
-exubercore's tests to quantreg's rq.fit(method = "br") to 1e-14.
+points that no rotation about a data point on it improves), matched in
+exubercore's tests to quantreg's rq.fit(method = "br") to 1e-13.
 
 Random numbers. The null draws of Q come from exubercore's radf_mc(), as in
 R, and the normal draws z that mix with them from numpy's Generator. `seed`

@@ -34,7 +34,8 @@ QPSY.
 C++. The statistic paths (an exact quantile regression on every window) and
 the bootstrap replicates run in exubercore's quantile_stat_path() and
 quantile_boundary_boot(), the same code that R's monitor_quantile() calls, on
-every hardware thread. The statistic therefore matches R to rounding.
+every hardware thread. The statistic therefore matches R to rounding
+wherever the quantile regression on a window has a unique solution.
 
 Random numbers. The asymptotic boundary is simulated by exubercore's
 quantile_boundary_mc() and the bootstrap by its quantile_boundary_boot().
@@ -147,7 +148,7 @@ def monitor_quantile(
 
     The point statistic needs real QR fits, which cost O(T) for QPWY and O(T^2)
     for QPSY. They run in exubercore on every hardware thread: QPSY takes
-    about 0.25 s per series at n = 400.
+    under half a second per series at n = 400.
 
     Each series gets a single flat boundary, and not one value for each r. It is
     the quantile of the supremum of each simulated null path, built in the
