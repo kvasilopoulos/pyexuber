@@ -101,3 +101,15 @@ def test_quantile_test_crit_shape_and_detected_consistency():
     res = quantile_test(Y42, tau=0.5, nrep=200, sig_lvl=95, seed=1)
     assert res.crit.shape == (1,)
     assert res.detected[0] == (res.tstat[0] > res.crit[0])
+
+
+def test_q_distribution_reads_the_full_sample_window_of_radf():
+    """The Monte Carlo of Q reads the adf of radf() with minw = n - 1, the
+    single full-sample window, which is _quantile_adf_tstat()."""
+    from exuber import _core
+    from exuber._unroot import unroot
+    from exuber.quantile_test import _quantile_adf_tstat
+
+    y = np.cumsum(np.random.default_rng(2).normal(size=60))
+    v = _core.radf_stat(unroot(y), 59, 0)
+    assert v[1] == pytest.approx(_quantile_adf_tstat(y), abs=1e-10)

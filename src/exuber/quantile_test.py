@@ -15,18 +15,23 @@ least squares (IRLS) in plain numpy, which is the approach of Schlossmacher
 without ties it converges to the exact QR solution, well within the
 tolerance of the tests of this module.
 
-Random numbers. The module uses numpy's Generator and not R's generator, so a
-given `seed` does not reproduce the critical-value draws of the R function
-with the same name (see the module docstring of sim.py). The point statistics
-(tstat and delta) are fully deterministic and match R bit for bit.
+Random numbers. The null draws of Q come from exubercore's radf_mc(), as in
+R, and the normal draws z that mix with them from numpy's Generator. `seed`
+seeds that Generator, which also draws the integer seed of the exubercore
+loop (see the module docstring of cv.py), so a given `seed` does not
+reproduce the critical-value draws of the R function with the same name. The
+point statistics (tstat and delta) are fully deterministic and match R bit
+for bit.
 """
 
 from dataclasses import dataclass
 
 import numpy as np
 
+from exuber import _core
 from exuber import _print as p
 from exuber._monitor_common import _assert_sig_lvl, _quantile_narm
+from exuber.cv import _ALL_THREADS, _sim_seed
 from exuber.radf import _to_2d_array
 
 
@@ -99,7 +104,10 @@ def _quantile_adf_tstat(y: np.ndarray) -> float:
 
 
 def _quantile_test_q_distribution(n: int, nrep: int, rng: np.random.Generator) -> np.ndarray:
-    return np.array([_quantile_adf_tstat(np.cumsum(rng.normal(size=n))) for _ in range(nrep)])
+    """Null draws of Q, the full-sample ADF t-statistic of a random walk
+    (_quantile_adf_tstat()). radf() with minw = n - 1 has that one window,
+    and its adf sits in row 1 of the Monte Carlo output."""
+    return _core.sim_mc(n, n - 1, nrep, 0, _sim_seed(rng), _ALL_THREADS)[1]
 
 
 @dataclass
@@ -149,10 +157,9 @@ def quantile_test(
     random-walk-plus-OLS-t-stat way radf_mc_cv() simulates its own `adf`
     critical value).
 
-    Random numbers: the function uses numpy's Generator and not R's generator,
-    so a given `seed` does not reproduce the critical-value draws of R's
-    quantile_test(). The point statistics tstat, tau and delta do match bit
-    for bit.
+    Random numbers: a given `seed` does not reproduce the critical-value
+    draws of R's quantile_test(). The point statistics tstat, tau and delta
+    do match bit for bit.
     """
     _assert_sig_lvl(sig_lvl)
     if tau_grid is None:
