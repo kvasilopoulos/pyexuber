@@ -132,6 +132,48 @@ py::array_t<double> radf_gls(InArray y, int min_win) {
   return to_numpy(out);
 }
 
+py::array_t<double> radf_wls(InArray y, InArray sigma2, int min_win) {
+  const arma::vec yv = to_arma_vec(y), sv = to_arma_vec(sigma2);
+  arma::vec out;
+  {
+    py::gil_scoped_release release;
+    out = exubercore::radf_wls(yv, sv, min_win);
+  }
+  return to_numpy(out);
+}
+
+py::array_t<double> sim_wb_wls(InArray y, InArray sigma2, int min_win, int nboot,
+                               bool with_sadf, std::uint64_t seed, int nthreads) {
+  const arma::vec yv = to_arma_vec(y), sv = to_arma_vec(sigma2);
+  arma::mat out;
+  {
+    py::gil_scoped_release release;
+    out = exubercore::radf_wb_wls(yv, sv, min_win, nboot, with_sadf, seed, nthreads);
+  }
+  return to_numpy(out);
+}
+
+py::array_t<double> sim_common_mc(int n, int N, int min_win, int nrep, std::uint64_t seed,
+                                  int nthreads) {
+  arma::mat out;
+  {
+    py::gil_scoped_release release;
+    out = exubercore::radf_common_mc(n, N, min_win, nrep, seed, nthreads);
+  }
+  return to_numpy(out);
+}
+
+py::array_t<double> sim_quantile_boundary(int n, int min_win, int nrep, InArray delta,
+                                          bool qpsy, std::uint64_t seed, int nthreads) {
+  const arma::vec dv = to_arma_vec(delta);
+  arma::mat out;
+  {
+    py::gil_scoped_release release;
+    out = exubercore::quantile_boundary_mc(n, min_win, nrep, dv, qpsy, seed, nthreads);
+  }
+  return to_numpy(out);
+}
+
 py::array_t<double> radf_stat(py::array_t<double, py::array::c_style | py::array::forcecast> yxmat,
                                int min_win, int lag) {
   arma::mat m = to_arma_mat(yxmat);
@@ -171,4 +213,15 @@ PYBIND11_MODULE(_core, m) {
   m.def("sim_gls_mc", &sim_gls_mc, py::arg("n"), py::arg("min_win"), py::arg("nrep"),
         py::arg("transform"), py::arg("seed"), py::arg("nthreads"),
         "radf_gls() of nrep random walks; transform 0 none, 1 signs, 2 demeaned signs.");
+  m.def("radf_wls", &radf_wls, py::arg("y"), py::arg("sigma2"), py::arg("min_win"),
+        "WLS (1/sigma2-weighted) no-intercept recursive DF statistics, in radf()'s layout.");
+  m.def("sim_wb_wls", &sim_wb_wls, py::arg("y"), py::arg("sigma2"), py::arg("min_win"),
+        py::arg("nboot"), py::arg("with_sadf"), py::arg("seed"), py::arg("nthreads"),
+        "radf_wls() on the wild-bootstrap paths of sim_wb(dist = 0); with_sadf adds radf()'s SADF.");
+  m.def("sim_common_mc", &sim_common_mc, py::arg("n"), py::arg("N"), py::arg("min_win"),
+        py::arg("nrep"), py::arg("seed"), py::arg("nthreads"),
+        "radf() on the first principal component of N independent random walks.");
+  m.def("sim_quantile_boundary", &sim_quantile_boundary, py::arg("n"), py::arg("min_win"),
+        py::arg("nrep"), py::arg("delta"), py::arg("qpsy"), py::arg("seed"), py::arg("nthreads"),
+        "Null path suprema of delta*Q + sqrt(1 - delta^2)*Z, one row per delta.");
 }

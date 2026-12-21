@@ -36,3 +36,27 @@ def sim_sb(
     seed: int,
     nthreads: int,
 ) -> npt.NDArray[np.float64]: ...
+def radf_wls(
+    y: npt.NDArray[np.float64], sigma2: npt.NDArray[np.float64], min_win: int
+) -> npt.NDArray[np.float64]: ...
+def sim_wb_wls(
+    y: npt.NDArray[np.float64],
+    sigma2: npt.NDArray[np.float64],
+    min_win: int,
+    nboot: int,
+    with_sadf: bool,
+    seed: int,
+    nthreads: int,
+) -> npt.NDArray[np.float64]: ...
+def sim_common_mc(
+    n: int, N: int, min_win: int, nrep: int, seed: int, nthreads: int
+) -> npt.NDArray[np.float64]: ...
+def sim_quantile_boundary(
+    n: int,
+    min_win: int,
+    nrep: int,
+    delta: npt.NDArray[np.float64],
+    qpsy: bool,
+    seed: int,
+    nthreads: int,
+) -> npt.NDArray[np.float64]: ...
