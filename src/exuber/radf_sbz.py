@@ -3,19 +3,22 @@ Ported from exuber's R/radf_sbz.R. See docs/volatility-robustness.md (root
 repo) for the formulas, the papers and the independent validation of this
 port.
 
-Random numbers. The module uses numpy's Generator and not R's generator, so a
-given `seed` does not reproduce the draws of R's radf_sbz_cv() and
-radf_sbz_union(). See the module docstring of sim.py.
+Random numbers. radf_sbz_cv() and radf_sbz_union() run their bootstrap in
+exubercore's radf_wb_wls(), which the R functions of the same names also
+call. As for the other simulations (see the module docstring of cv.py),
+`seed` seeds numpy's Generator, which draws the integer seed of the loop, so
+the same `seed` gives different draws than in R.
 """
 
 from dataclasses import dataclass
 
 import numpy as np
 
+from exuber import _core
 from exuber import _print as p
 from exuber._kernel_vol import kernel_spot_vol
 from exuber._unroot import unroot
-from exuber.cv import PCNT, RadfCv, _wb_dgp_hlst
+from exuber.cv import _ALL_THREADS, PCNT, RadfCv, _sim_seed
 from exuber.radf import RadfResult, _to_2d_array, psy_minw
 
 
@@ -24,41 +27,18 @@ def wls_dfstat_grid(y: np.ndarray, sigma2: np.ndarray, minw: int) -> dict:
     (2019): a WLS (1/sigma2-weighted) no-intercept recursive
     Dickey-Fuller statistic on the GLS-demeaned series. `sigma2` has
     length len(y) - 1, one spot-variance estimate per differenced
-    observation."""
+    observation. It runs in exubercore's radf_wls(), which returns the
+    layout of radf(): badf, adf, sadf, gsadf, bsadf."""
     y = np.asarray(y, dtype=float)
-    yc = y - y[0]
-    n1 = len(yc) - 1
-    dy = np.diff(yc)
-    ylag = yc[:n1]
-    w = 1.0 / sigma2
-
-    csxx = np.concatenate(([0.0], np.cumsum(w * ylag**2)))
-    csxy = np.concatenate(([0.0], np.cumsum(w * ylag * dy)))
-
-    b_idx = np.arange(minw, n1 + 1)
-    a_idx = np.arange(1, n1 + 1)
-
-    sxx = csxx[b_idx][:, None] - csxx[a_idx - 1][None, :]
-    sxy = csxy[b_idx][:, None] - csxy[a_idx - 1][None, :]
-    length = (b_idx[:, None] - a_idx[None, :] + 1).astype(float)
-
-    valid = length >= minw
-    sxx = np.where(valid, sxx, np.nan)
-    with np.errstate(invalid="ignore", divide="ignore"):
-        tstat = sxy / np.sqrt(sxx)
-    valid = valid & np.isfinite(tstat)
-    tstat = np.where(valid, tstat, np.nan)
-
-    badf = tstat[:, 0].copy()
-    adf = badf[-1]
-    sadf = float(np.nanmax(badf))
-
-    tstat_filled = np.where(valid, tstat, -np.inf)
-    best_col = np.argmax(tstat_filled, axis=1)
-    bsadf = tstat_filled[np.arange(tstat_filled.shape[0]), best_col]
-    gsadf = float(np.max(bsadf))
-
-    return {"badf": badf, "bsadf": bsadf, "adf": float(adf), "sadf": sadf, "gsadf": gsadf}
+    v = _core.radf_wls(y, np.asarray(sigma2, dtype=float), minw)
+    total = len(y) - minw
+    return {
+        "badf": v[:total],
+        "bsadf": v[total + 3 :],
+        "adf": float(v[total]),
+        "sadf": float(v[total + 1]),
+        "gsadf": float(v[total + 2]),
+    }
 
 
 def radf_sbz(
@@ -125,25 +105,15 @@ def radf_sbz_cv(
         yj = x[:, j]
         sigma2, _ = kernel_spot_vol(yj, kernel=kernel, h=h)
 
-        boot_adf = np.empty(nboot)
-        boot_sadf = np.empty(nboot)
-        boot_gsadf = np.empty(nboot)
-        boot_badf = np.empty((n_minw, nboot))
-        boot_bsadf = np.empty((n_minw, nboot))
-        for b in range(nboot):
-            ystar = _wb_dgp_hlst(yj, dist_rad=False, rng=rng)
-            res = wls_dfstat_grid(ystar, sigma2, minw)
-            boot_adf[b] = res["adf"]
-            boot_sadf[b] = res["sadf"]
-            boot_gsadf[b] = res["gsadf"]
-            boot_badf[:, b] = res["badf"]
-            boot_bsadf[:, b] = res["bsadf"]
+        # exubercore's radf_wb_wls(): the paths of radf_wb_cv() (normal
+        # multipliers), each scored with radf_wls() on the data's sigma2.
+        boot = _core.sim_wb_wls(yj, sigma2, minw, nboot, False, _sim_seed(rng), _ALL_THREADS)
 
-        adf_cv[j] = np.quantile(boot_adf, PCNT)
-        sadf_cv[j] = np.quantile(boot_sadf, PCNT)
-        gsadf_cv[j] = np.quantile(boot_gsadf, PCNT)
-        badf_cv[:, :, j] = np.quantile(boot_badf, PCNT, axis=1).T
-        bsadf_cv[:, :, j] = np.quantile(boot_bsadf, PCNT, axis=1).T
+        adf_cv[j] = np.quantile(boot[n_minw], PCNT)
+        sadf_cv[j] = np.quantile(boot[n_minw + 1], PCNT)
+        gsadf_cv[j] = np.quantile(boot[n_minw + 2], PCNT)
+        badf_cv[:, :, j] = np.quantile(boot[:n_minw], PCNT, axis=1).T
+        bsadf_cv[:, :, j] = np.quantile(boot[n_minw + 3 :], PCNT, axis=1).T
 
     return RadfCv(
         adf_cv=adf_cv, sadf_cv=sadf_cv, gsadf_cv=gsadf_cv,
@@ -225,22 +195,18 @@ def radf_sbz_union(
 
         # Classic supDF via exubercore's own radf() engine, the same
         # pointer/statistic-slot convention _radf_wb_hlst() (cv.py) uses.
-        from . import _core
-
         yxmat = unroot(yj)
         pointer = nr - minw
         result = _core.radf_stat(yxmat, minw, 0)
         supDF_obs[j] = result[pointer + 1]  # sadf slot
         supBZ_obs[j] = wls_dfstat_grid(yj, sigma2, minw)["sadf"]
 
-        boot_df = np.empty(nboot)
-        boot_bz = np.empty(nboot)
-        for b in range(nboot):
-            ystar = _wb_dgp_hlst(yj, dist_rad=False, rng=rng)
-            yxstar = unroot(ystar)
-            res_star = _core.radf_stat(yxstar, minw, 0)
-            boot_df[b] = res_star[pointer + 1]
-            boot_bz[b] = wls_dfstat_grid(ystar, sigma2, minw)["sadf"]
+        # One set of bootstrap paths scored twice, by radf_wls() (supBZ)
+        # and by radf() (supDF, the extra last row), in exubercore's
+        # radf_wb_wls().
+        boot = _core.sim_wb_wls(yj, sigma2, minw, nboot, True, _sim_seed(rng), _ALL_THREADS)
+        boot_bz = boot[pointer + 1]
+        boot_df = boot[-1]
 
         supDF_cv[j] = np.quantile(boot_df, pcnt_arr)
         supBZ_cv[j] = np.quantile(boot_bz, pcnt_arr)

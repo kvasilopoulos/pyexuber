@@ -9,11 +9,11 @@ not just approximately) -- see
 docs/replication/volatility-robustness/radf_sbz_validation.py (root
 repo) for the fuller narrative version and the exact R commands used.
 
-radf_sbz_union()'s own test needs exuber._core (the compiled extension)
-since it calls radf()/the C++ engine internally for the classic supDF
-statistic -- like test_radf.py, it fails to run on a machine without the
-extension built, and only runs on CI. radf_sbz()/radf_sbz_cv() need no
-extension (pure Python wls_dfstat_grid()/kernel_spot_vol()).
+Every test here needs exuber._core (the compiled extension):
+wls_dfstat_grid() calls exubercore's radf_wls(), and the bootstraps of
+radf_sbz_cv() and radf_sbz_union() run in its radf_wb_wls(). Like
+test_radf.py, they fail on a machine without the extension built and run
+on CI.
 """
 
 import numpy as np
@@ -97,3 +97,17 @@ def test_radf_sbz_union_runs_and_orders_correctly():
     assert 0.0 <= res.p_supDF[0] <= 1.0
     assert 0.0 <= res.p_supBZ[0] <= 1.0
     assert 0.0 <= res.p_U[0] <= 1.0
+
+
+def test_radf_sbz_union_scores_the_paths_of_radf_wb_cv():
+    """radf_sbz_union() scores the bootstrap paths of radf_wb_cv(), so for
+    the same seed its supDF critical values are radf_wb_cv()'s SADF ones,
+    and its supBZ ones are radf_sbz_cv()'s."""
+    from exuber.cv import radf_wb_cv
+
+    y = np.cumsum(np.random.default_rng(5).normal(size=70))
+    u = radf_sbz_union(y, minw=15, nboot=60, seed=9)
+    wb = radf_wb_cv(y, minw=15, nboot=60, seed=9)
+    np.testing.assert_array_equal(u.supDF_cv[0], wb.sadf_cv[0])
+    cv = radf_sbz_cv(y, minw=15, nboot=60, seed=9)
+    np.testing.assert_array_equal(u.supBZ_cv[0], cv.sadf_cv[0])
