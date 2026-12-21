@@ -39,10 +39,11 @@ uv run ruff check src/ tests/
 uv run ty check src/
 ```
 
-CMake fetches exubercore with `FetchContent` at a pinned tag (`EXUBERCORE_TAG`
-in `CMakeLists.txt`, currently `v0.7.0`). When you bump it, bump the pin in
-`exuber` at the same time, as the release notes in exubercore/CLAUDE.md
-describe.
+CMake fetches exubercore with `FetchContent` at a pinned tag or full commit
+sha (`EXUBERCORE_TAG` in `CMakeLists.txt`). Between releases it pins an
+untagged commit on exubercore's `main`; exubercore is tagged only when this
+package or exuber is released (root `CLAUDE.md`, Version policy). When you
+bump it, bump the pin in `exuber` at the same time.
 
 **Windows with Rtools only.** A machine that has only the Rtools MinGW
 toolchain and no MSVC fails at the final static link against Rtools'

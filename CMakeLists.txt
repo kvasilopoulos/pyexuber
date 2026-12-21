@@ -19,10 +19,9 @@ find_package(pybind11 CONFIG REQUIRED)
 
 include(FetchContent)
 
-# Pinned to the exact exubercore tag exuber vendors -- bump both together,
-# each as its own reviewed PR (see exubercore/CONTRIBUTING.md once it
-# exists).
-set(EXUBERCORE_TAG "v0.7.0" CACHE STRING "exubercore tag to build against")
+# Pinned to the exubercore commit exuber vendors: a tag at a release, a full
+# sha between releases. Bump both together.
+set(EXUBERCORE_TAG "cbcbe879c6cfcaa9b3d05c83bd04a3784af7e1c2" CACHE STRING "exubercore tag or commit to build against")
 FetchContent_Declare(
   exubercore
   GIT_REPOSITORY https://github.com/kvasilopoulos/exubercore.git
