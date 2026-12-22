@@ -19,12 +19,15 @@ jobs:
   sdist:
     runs-on: ubuntu-latest
     steps:
+      # The version comes from the git tags (setuptools-scm), so fetch them.
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: astral-sh/setup-uv@v6
-      - name: Tag must match pyproject version
-        if: github.ref_type == 'tag'
-        run: grep -qx "version = \"${GITHUB_REF_NAME#v}\"" pyproject.toml
       - run: uv build --sdist
+      - name: The tag gives the version
+        if: github.ref_type == 'tag'
+        run: test -f "dist/pyexuber-${GITHUB_REF_NAME#v}.tar.gz"
       - run: pipx run twine check --strict dist/*
       - uses: actions/upload-artifact@v4
         with:
@@ -39,7 +42,17 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: astral-sh/setup-uv@v6
+      # Work the version out once from git and hand it to every build, since
+      # the Linux builds run in containers.
+      - name: Version from git
+        shell: bash
+        run: echo "SETUPTOOLS_SCM_PRETEND_VERSION=$(uvx --from 'setuptools-scm>=8' python -m setuptools_scm)" >> "$GITHUB_ENV"
       - uses: pypa/cibuildwheel@v4.2.0
+        env:
+          CIBW_ENVIRONMENT_PASS_LINUX: SETUPTOOLS_SCM_PRETEND_VERSION
       - run: pipx run twine check --strict wheelhouse/*
         shell: bash
       - uses: actions/upload-artifact@v4

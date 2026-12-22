@@ -1,6 +1,8 @@
 [project]
 name = "pyexuber"
-version = "0.2.0"
+# From the git tags (setuptools-scm): vX.Y.Z builds X.Y.Z, and a commit past it
+# builds the next patch as a dev release, e.g. 0.2.1.dev22.
+dynamic = ["version"]
 description = "Testing for and dating periods of explosive dynamics (exuberance) in time series using the univariate and panel recursive unit root tests of Phillips et al. (2015) and Pavlidis et al. (2016), with heteroskedasticity-robust variants, alternative dating procedures and real-time monitoring procedures. Python edition of the R package exuber."
 readme = "README.md"
 authors = [
@@ -50,11 +52,12 @@ dev = [
 ]
 
 [build-system]
-requires = ["scikit-build-core>=0.11", "pybind11>=2.13"]
+requires = ["scikit-build-core>=0.11", "pybind11>=2.13", "setuptools-scm>=8"]
 build-backend = "scikit_build_core.build"
 
 [tool.scikit-build]
 minimum-version = "build-system.requires"
+metadata.version.provider = "scikit_build_core.metadata.setuptools_scm"
 build-dir = "build/{wheel_tag}"
 wheel.packages = ["src/exuber"]
 install.components = ["python"]
@@ -62,6 +65,10 @@ cmake.source-dir = "."
 # Dev-only files that have no business in the sdist (.gitignore'd paths
 # are already excluded by default).
 sdist.exclude = [".github/", ".claude/", "CLAUDE.md", "uv.lock", ".python-version"]
+
+# No "+g<sha>" local label, so a dev build can go to TestPyPI.
+[tool.setuptools_scm]
+local_scheme = "no-local-version"
 
 [tool.ruff]
 line-length = 100
