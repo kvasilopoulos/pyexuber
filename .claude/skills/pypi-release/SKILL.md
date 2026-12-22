@@ -27,7 +27,7 @@ artifact or command, and wait. `checklist.md` marks which items are gates.
 | **2. Release notes.** The `CHANGELOG.md` section for the version, which becomes the GitHub release body | a drafted section from `git log vLAST..`; the human edits/approves |
 | **3. Final submission.** `git push origin vX.Y.Z` and approval of the protected `pypi` environment | the ready tag command and the Actions URL; never push a `v*` tag or approve a deployment yourself |
 
-Claude owns: version bump, metadata fixes, `sdist.exclude`/cibuildwheel
+Claude owns: choosing the version number, metadata fixes, `sdist.exclude`/cibuildwheel
 config, all local checks, the build-only dry run and the TestPyPI push
 (`gh workflow run release.yml -f target=testpypi`), watching CI
 (`gh run watch`, `gh run view --log-failed`), TestPyPI install
@@ -65,7 +65,7 @@ Check for PyPI notices daily.
 | Area | Must hold |
 |---|---|
 | Name | `[project] name` free on PyPI (`curl -s -o /dev/null -w '%{http_code}' https://pypi.org/pypi/NAME/json` → 404) or already owned; normalized name (PEP 503) is what PyPI stores. |
-| Version | PEP 440; static in `pyproject.toml`, or `dynamic = ["version"]` with a backend provider, but not both. The tag must equal the version if CI checks it. |
+| Version | PEP 440. Here it is `dynamic`: scikit-build-core's setuptools-scm provider reads it from the git tags, so the tag `vX.Y.Z` is the version and the release workflow checks that the sdist got it. Between tags `main` builds `X.Y.(Z+1).devN` with no local label (`local_scheme = "no-local-version"`), which TestPyPI accepts. CI checkouts need `fetch-depth: 0`. |
 | Python | `requires-python` set, no upper bound. `Programming Language :: Python :: 3.X` classifiers match the versions wheels are built for. |
 | License | `license = "<SPDX>"` (PEP 639) + `license-files = [...]`. No `license = {file=...}` table, no `License ::` classifier. Backend must support metadata 2.4 (setuptools ≥ 77, hatchling ≥ 1.27, scikit-build-core ≥ 0.11, flit-core ≥ 3.12). |
 | README | `readme = "README.md"`; renders on PyPI (`twine check dist/*`); absolute URLs only; no relative image/links. |

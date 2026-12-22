@@ -64,9 +64,13 @@ Releases go to PyPI through `.github/workflows/release.yml`. Pushing a
 in `pyproject.toml`) and publishes them through trusted publishing. A
 `workflow_dispatch` run does a build-only dry run or a TestPyPI upload.
 `.claude/skills/pypi-release/checklist.md` is the per-release checklist,
-which the `pypi-release` skill runs. Follow it as written. The version is
-static in `pyproject.toml`, and the workflow refuses a tag that does not
-match it. The package is pre-1.0, so there is no deprecation cycle:
+which the `pypi-release` skill runs. Follow it as written. The version comes from the git tags through setuptools-scm
+(scikit-build-core's provider), so `pyproject.toml` has no version line. The
+tag `vX.Y.Z` is the release version, and a build from a commit after it is
+the next patch as a dev release: 22 commits past `v0.2.0` build
+`0.2.1.dev22`. An sdist records the version, so it builds without git. A
+checkout with no tags builds `0.1.dev0` or fails, which is why every CI
+checkout fetches the full history. The package is pre-1.0, so there is no deprecation cycle:
 breaking API changes land with an entry in the CHANGELOG.
 
 ## Writing style (all user-facing text)

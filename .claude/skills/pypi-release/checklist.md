@@ -21,8 +21,10 @@ hands over.
 - [ ] `main` is green: <https://github.com/kvasilopoulos/pyexuber/actions>
 - [ ] `EXUBERCORE_TAG` in `CMakeLists.txt` matches the exubercore tag
       `exuber` (R) vendors. The two pins must not drift apart.
-- [ ] `version` in `pyproject.toml` is bumped. Use semver, and while the
-      package is pre-1.0, a breaking change bumps the minor version.
+- [ ] Choose the version X.Y.Z. Use semver, and while the package is
+      pre-1.0, a breaking change bumps the minor version. Nothing in the
+      tree changes: the tag `vX.Y.Z` sets the version (setuptools-scm), and
+      `main` builds `0.2.1.devN` until then.
 - [ ] **[gate 2]** In `CHANGELOG.md`, rename "(unreleased)" to today's date.
       The entries must cover every user-visible change since the last tag
       (`git log --oneline vLAST..`).
@@ -42,8 +44,9 @@ hands over.
       and `uvx check-wheel-contents <wheel>`, then `pip install` it into
       a clean venv and run:
       `python -c "import exuber; from exuber.sim import sim_psy1; print(exuber.__version__, exuber.radf(sim_psy1(100, seed=1)).gsadf)"`
-- [ ] Optional: same with target = `testpypi`, then
-      `pip install -i https://test.pypi.org/simple/ --extra-index-url https://pypi.org/simple pyexuber==X.Y.Z`.
+- [ ] Optional: same with target = `testpypi`. A run from `main` uploads
+      the dev version the dry run printed, so install that one:
+      `pip install -i https://test.pypi.org/simple/ --extra-index-url https://pypi.org/simple pyexuber==<that version>`.
 
 ## 3. Tag and publish -- **[gate 3]**, the human runs these
 
@@ -81,5 +84,5 @@ git push origin vX.Y.Z
 - Windows: `C:/vcpkg/...` paths in `[tool.cibuildwheel.windows]` are
   GitHub's hosted-runner layout; delvewheel bundles openblas/lapack/
   armadillo DLLs from `installed/x64-windows/bin`.
-- Never re-upload a version to PyPI. Fix the problem, bump the patch version
-  and tag again.
+- Never re-upload a version to PyPI. Fix the problem and tag the next patch
+  version.
