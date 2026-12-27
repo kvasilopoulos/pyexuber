@@ -3,23 +3,29 @@ title: pyexuber
 type: project
 status: active
 created: 2026-12-19
-updated: 2026-12-19
+updated: 2026-12-27
 sources: []
-tags: [project]
-verified_commit: 7b84d3b920463dc13ed9735469e161d620ff8d23
-files: []
+tags: [project, tool]
+verified_commit: 7ab60fc38e92896330ffcd74b7a89e6f89e53d6d
+files: [pyproject.toml, CMakeLists.txt, src, tests, .github/workflows]
 ---
 # pyexuber
 
-Purpose and stack: not yet documented (do not guess; fill from the repo). Repo: `C:\Users\User\Documents\05-R\exuber-project\pyexuber`.
+Python edition of the exuber R package: recursive tests for explosive dynamics (bubbles), with critical values, dating, monitoring and simulation. It is on PyPI as `pyexuber` and imported as `exuber`.
 
 ## Stack
+Python and numpy, with the C++ library exubercore reached through pybind11. CMake fetches exubercore at the commit pinned in `CMakeLists.txt`. The environment is managed with `uv`.
 
 ## Run and test
+`uv sync --dev`, `uv run pytest`, `uv run ruff check src/ tests/` and `uv run ty check src/`. CI is `.github/workflows/ci.yml`.
 
 ## Layout
+- `src/exuber/` one module per method. The docstring of `__init__.py` lists what is ported and what is left out on purpose
+- `src/bindings.cpp` the link to exubercore
+- `src/exuber/crit.py` downloads precomputed critical values and caches them on disk
+- `tests/fixtures/` stored results the tests compare against
 
-## Docs
-Links to the README / doc/ folders (see `knowledge/REPO-WIKI.md`).
+## Release
+The version comes from the git tag. Pushing a `vX.Y.Z` tag runs `.github/workflows/release.yml`, which builds the wheels and publishes to PyPI.
 
-Related: [[conventions]], [[inbox/pyexuber]].
+Related: [[projects/exuber/exuber]] is the R package it follows, [[projects/exubercore/exubercore]] the shared core and [[projects/exubercrit/exubercrit]] the source of the critical values. [[projects/exuber-project/exuber-project]] keeps the table of which method each package has. [[conventions]].
