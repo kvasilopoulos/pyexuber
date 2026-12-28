@@ -21,7 +21,7 @@ include(FetchContent)
 
 # Pinned to the exubercore commit exuber vendors: a tag at a release, a full
 # sha between releases. Bump both together.
-set(EXUBERCORE_TAG "2418a08bc0d9012359b6fdaa4c40d72903a98899" CACHE STRING "exubercore tag or commit to build against")
+set(EXUBERCORE_TAG "49a0b07163247220a14be5a066487ec04dd81e8d" CACHE STRING "exubercore tag or commit to build against")
 FetchContent_Declare(
   exubercore
   GIT_REPOSITORY https://github.com/kvasilopoulos/exubercore.git

@@ -122,7 +122,7 @@ class MonitorLbiResult:
 
 
 def monitor_lbi(
-    data, r_star: float = 0.5, c_bar: float = 0, sig_lvl: float = 95
+    data, r_star: float = 0.5, c_bar: float = 2, sig_lvl: float = 95
 ) -> MonitorLbiResult:
     """Breitung & Diegel (2025)'s sequential (constant-boundary) extension
     of lbi_test()'s LBI statistic, for monitoring a series in real time
@@ -132,9 +132,9 @@ def monitor_lbi(
     against a constant boundary, flagging the first breach.
 
     `c_bar` (their eq. 12, >= 0) exponentially up-weights later (more
-    bubble-like) monitoring observations; `0` (default) is the flat-weight
-    "mCUSUM" variant, `> 0` is "wCUSUM" (the paper's own suggested default
-    for a moderate power boost is `2`). Critical values (`sig_lvl`, one of
+    bubble-like) monitoring observations. The default `2` is the value
+    that the authors suggest, and `0` is the flat-weight "mCUSUM"
+    variant. Critical values (`sig_lvl`, one of
     90, 95, 97.5, 99 or 99.5, from Table 1 of Breitung & Diegel) are the same
     for every `c_bar`.
 

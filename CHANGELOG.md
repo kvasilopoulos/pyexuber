@@ -4,6 +4,8 @@
 
 ### Changes that can break existing code
 
+- `monitor_lbi()` uses `c_bar=2` by default, the value that Breitung & Diegel (2025) suggest, where it used `0`. It detects more bubbles in exuber's simulations and has no more false alarms. Set `c_bar=0` for the earlier results.
+- `radf_sb_cv()`, `radf_sb_distr()` and `datestamp()` have a new argument `settings`. The default, `"recommended"`, gives the same results as before, and prints a note on stderr the first time it is used in a session, because it departs from the paper. `"paper"` gives the published version. The docstrings give the reasons and the numbers.
 - `radf_mc_cv()`, `radf_wb_cv()`, `radf_wb_ps_cv()`, `radf_sb_cv()` and their `_distr()` versions run their replications in exubercore v0.4.0 (C++) on every hardware thread, the same code that exuber calls. A given `seed` therefore gives different draws than in 0.2.0. It still reproduces the results across runs, and the number of threads does not change them. At n = 100 with 2,000 replications on 8 threads, exuber's versions of these functions became 5 to 14 times faster with the same change. For the same integer seed passed to exubercore, exuber and pyexuber now return the same numbers.
 
 - `radf_tt_cv()`, `radf_sign_cv()`, `radf_sign_dm_cv()` and `radf_recovery_cv()` also run their replications in exubercore (v0.5.0), on every hardware thread, and `radf_tt()`, `radf_sign()` and `radf_sign_dm()` compute their statistic with exubercore's `radf_gls()`. A given `seed` gives different draws than before. The numpy version built the whole grid of window starts and ends as n x n arrays for every replication; in exuber the same change cut `radf_sign_cv()` at n = 800 from 5.8 minutes to 4.2 s on 8 threads.

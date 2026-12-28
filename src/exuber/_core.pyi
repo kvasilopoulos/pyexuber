@@ -35,6 +35,7 @@ def sim_sb(
     nboot: int,
     seed: int,
     nthreads: int,
+    center: bool = ...,
 ) -> npt.NDArray[np.float64]: ...
 def radf_wls(
     y: npt.NDArray[np.float64], sigma2: npt.NDArray[np.float64], min_win: int
