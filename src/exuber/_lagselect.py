@@ -62,11 +62,13 @@ def _aic_bic(res: np.ndarray, n_params: int) -> tuple[float, float]:
 
 def lag_select_table(x: np.ndarray, max_lag: int) -> tuple[np.ndarray, np.ndarray]:
     """Port of R's lag_select_table(): AIC/BIC of the ADF regression
-    (unroot_adf) for lag = 0..max_lag."""
+    (unroot_adf) for lag = 0..max_lag. Every lag is fitted on the same rows,
+    the last len(x) - 1 - max_lag, so that the choice does not depend on the
+    units of the series."""
     aic = np.empty(max_lag + 1)
     bic = np.empty(max_lag + 1)
     for lag in range(max_lag + 1):
-        yxmat = unroot_adf(x, lag)
+        yxmat = unroot_adf(x, lag)[max_lag - lag :]
         _, res = _ols(yxmat[:, 0], yxmat[:, 1:])
         aic[lag], bic[lag] = _aic_bic(res, yxmat.shape[1] - 1)
     return aic, bic

@@ -6,7 +6,7 @@ test doesn't depend on that repo's layout."""
 
 import numpy as np
 
-from exuber._lagselect import adf_res, lag_select, unroot_adf, unroot_adf_null
+from exuber._lagselect import adf_res, lag_select, lag_select_table, unroot_adf, unroot_adf_null
 
 # y <- cumsum(rnorm(40)) after set.seed(11) in R.
 Y = np.array(
@@ -24,8 +24,24 @@ Y = np.array(
 
 
 def test_lag_select_matches_r():
-    assert lag_select(Y, "aic", max_lag=5) == 5
-    assert lag_select(Y, "bic", max_lag=5) == 4
+    aic, bic = lag_select_table(Y, max_lag=5)
+    np.testing.assert_allclose(
+        aic,
+        [80.7074371675, 82.7073748110, 83.1977400525, 84.4525178662, 84.0081563782, 84.7563116553],
+        atol=1e-8,
+    )
+    np.testing.assert_allclose(
+        bic,
+        [85.2865187413, 88.8128169095, 90.8295426756, 93.6106810139, 94.6926800505, 96.9671958522],
+        atol=1e-8,
+    )
+    assert lag_select(Y, "aic", max_lag=5) == 0
+    assert lag_select(Y, "bic", max_lag=5) == 0
+
+
+def test_lag_select_does_not_depend_on_units():
+    for scale in (1e-3, 1e3):
+        assert lag_select(Y * scale, "bic", max_lag=5) == lag_select(Y, "bic", max_lag=5)
 
 
 def test_lag_select_max_lag_zero_is_a_noop():
@@ -44,9 +60,9 @@ def test_adf_res_matches_r():
 
 
 def test_adf_res_type_criterion_resolves_adflag_via_lag_select():
-    # adflag=5 is then max_lag for lag_select("bic", ...) == 4 (see above)
+    # adflag=5 is then max_lag for lag_select("bic", ...) == 0 (see above)
     fit_auto = adf_res(Y, adflag=5, type="bic")
-    fit_fixed = adf_res(Y, adflag=4, type="fixed")
+    fit_fixed = adf_res(Y, adflag=0, type="fixed")
     np.testing.assert_array_equal(fit_auto.beta, fit_fixed.beta)
 
 
