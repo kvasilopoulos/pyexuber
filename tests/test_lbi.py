@@ -75,13 +75,28 @@ def test_monitor_lbi_mcusum_matches_r():
 
 
 def test_monitor_lbi_wcusum_matches_r():
-    res = monitor_lbi(Y42, r_star=0.5, c_bar=2, sig_lvl=95)
+    res = monitor_lbi(Y42, r_star=0.5, c_bar=2, sig_lvl=95, boundary="constant")
     np.testing.assert_allclose(
         res.stat[-5:, 0],
         [0.4699810166, 0.6453696898, 0.7566848661, 0.5331770251, 0.2414413064],
         atol=1e-8,
     )
     assert np.isnan(res.alarm[0])
+
+
+def test_monitor_lbi_default_is_the_authors_monitoring_rule():
+    # weights with c = 2.1 and a boundary 1.25 times the weights (Section 4.2)
+    res = monitor_lbi(Y42, r_star=0.5)
+    m = len(res.stat)
+    w = np.sqrt(4.2) / np.sqrt(np.exp(4.2) - 1) * np.exp(2.1 * np.arange(1, m + 1) / m)
+    np.testing.assert_allclose(res.boundary, 1.25 * w)
+    assert "weighted boundary, b_alpha = 1.25" in repr(res)
+    flat = monitor_lbi(Y42, r_star=0.5, c_bar=0)
+    assert flat.boundary == 1.95  # flat weights make the weighted boundary constant
+    with pytest.raises(ValueError, match="constant"):
+        monitor_lbi(Y42, c_bar=2)
+    with pytest.raises(ValueError, match="boundary"):
+        monitor_lbi(Y42, boundary="bogus")
 
 
 def test_monitor_lbi_rejects_negative_c_bar():
