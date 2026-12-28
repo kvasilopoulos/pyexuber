@@ -251,9 +251,7 @@ def test_monitor_kurozumi_s0_alarm_never_before_t_star():
             assert mon.alarm[0] >= mon.t_star
 
 
-# The default (s0=0) and boundary="fluc" paths call radf(), which needs the
-# compiled _core extension -- not buildable on this dev machine (see
-# pyexuber/CLAUDE.md), so these run in CI, not locally.
+# The default (s0=0) path calls radf(), which needs the compiled _core extension.
 def test_monitor_kurozumi_s0_default_matches_r():
     mon = monitor(Y42, r_star=0.5, minw=15, boundary="kurozumi", sig_lvl=95)
     assert mon.t_star == 40
@@ -265,12 +263,29 @@ def test_monitor_kurozumi_s0_default_matches_r():
     assert np.isnan(mon.alarm[0])
 
 
-def test_monitor_fluc_matches_r():
-    mon = monitor(Y42, r_star=0.5, minw=15, boundary="fluc", sig_lvl=95)
+# Reference: the t-statistic of R's lm(d ~ X + 0) on y - y[1], with set.seed(42)
+# as for Y42 above. Table 7(i) belongs to this statistic, without an intercept.
+@pytest.mark.parametrize(
+    ("lag", "expected_stat_tail"),
+    [
+        (0, [-1.57156753677, -1.54635994394, -1.51979623109, -1.5917575676, -1.64468926915]),
+        (1, [-1.65387992071, -1.6391158433, -1.62352367593, -1.69085156416, -1.75986776444]),
+    ],
+)
+def test_monitor_fluc_matches_r_lm(lag, expected_stat_tail):
+    mon = monitor(Y42, r_star=0.5, minw=15, boundary="fluc", sig_lvl=95, lag=lag)
     assert mon.t_star == 40
-    assert mon.boundary[0] == pytest.approx(4.19)
-    expected_stat_tail = np.array(
-        [-1.5922477876, -1.5806550833, -1.5647907562, -1.6255928209, -1.660938116]
-    )
+    assert mon.stat.shape == (40, 1)
+    # sqrt(4.19 + log(t / T*)) at t = 41 and t = 80
+    np.testing.assert_allclose(mon.boundary[[0, -1]], [2.05297165411, 2.20978441948], atol=1e-10)
     np.testing.assert_allclose(mon.stat[-5:, 0], expected_stat_tail, atol=1e-8)
     assert np.isnan(mon.alarm[0])
+    assert "fluc" in repr(mon)
+
+
+def test_monitor_fluc_false_alarm_rate_is_nominal():
+    # The table constant itself as the boundary gave 0.0%.
+    y = np.cumsum(np.random.default_rng(1).normal(size=(200, 4000)), axis=0)
+    mon = monitor(y, r_star=100, minw=20, boundary="fluc", sig_lvl=95)
+    assert 0.035 < np.mean(~np.isnan(mon.alarm)) < 0.065
+    assert np.nanmin(mon.alarm) >= mon.t_star

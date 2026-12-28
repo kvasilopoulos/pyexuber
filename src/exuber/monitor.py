@@ -106,7 +106,8 @@ def _kurozumi_gsadf_stat(y: np.ndarray, t_star: int, s0: float) -> np.ndarray:
 
 # Homm & Breitung (2012) Table 7(i): FLUC boundary constant b_{k,alpha},
 # transcribed from exuber/R/monitor.R's hb_fluc_table (itself transcribed
-# from a rendered PDF page). Tabulated at training length n in
+# from a rendered PDF page). It enters the boundary as
+# sqrt(b_{k,alpha} + log(t/n)). Tabulated at training length n in
 # {20, 50, 100}, significance level alpha in {0.10, 0.05, 0.01}, and
 # horizon ratio k in {2, 3, 4, 5, 6, 8, 10}.
 _HB_FLUC_TABLE = {
@@ -131,11 +132,34 @@ def _hb_fluc_q(sig_lvl: float, n_train: int, k: float) -> float:
     return _HB_FLUC_TABLE[(n_snap, beta)][_HB_K_GRID.index(k_snap)]
 
 
+def _fluc_stat(y: np.ndarray, t_star: int, lag: int = 0) -> np.ndarray:
+    """Homm & Breitung (2012)'s FLUC statistic (eq. 27) at every monitoring
+    point t = t_star, ..., n-1 (0-indexed): the expanding-window ADF
+    t-statistic without an intercept, which is the statistic their Table 7(i)
+    was simulated for. radf()'s badf includes an intercept, so it cannot be
+    used here. The series is measured from its first observation, because a
+    regression without an intercept depends on the level of the series."""
+    y = y - y[0]
+    dy = np.diff(y)
+    rows = np.arange(lag, len(dy))
+    x = np.column_stack([y[rows]] + [dy[rows - j] for j in range(1, lag + 1)])
+    d = dy[rows]
+    ends = np.arange(t_star, len(y)) - 1 - lag  # last regression row at each t
+
+    xx = np.cumsum(x[:, :, None] * x[:, None, :], axis=0)[ends]
+    xd = np.cumsum(x * d[:, None], axis=0)[ends]
+    dd = np.cumsum(d**2)[ends]
+    xx_inv = np.linalg.inv(xx)
+    beta = np.einsum("tij,tj->ti", xx_inv, xd)
+    sigma2 = (dd - np.sum(beta * xd, axis=1)) / (ends + 1 - (lag + 1))
+    return beta[:, 0] / np.sqrt(sigma2 * xx_inv[:, 0, 0])
+
+
 @dataclass
 class MonitorResult:
-    stat: np.ndarray  # (n_mon, nc): bsadf ("bootstrap"), badf ("kurozumi"
-    # s0=0/"fluc") or the GSADF_{s0} statistic ("kurozumi" s0>0)
-    boundary: np.ndarray  # (nc,) flat, or (n_mon,) k-varying when s0 > 0
+    stat: np.ndarray  # bsadf ("bootstrap") or badf ("kurozumi", s0=0) over all of
+    # radf()'s rows; (n_mon, nc) GSADF_{s0} ("kurozumi", s0>0) or FLUC statistic
+    boundary: np.ndarray  # (nc,) flat, or (n_mon,) time-varying ("fluc" or s0 > 0)
     t_star: int
     alarm: np.ndarray  # (nc,), NaN where no breach occurred
     minw: int
@@ -154,7 +178,7 @@ class MonitorResult:
                       f"sig_lvl = {p.pct(self.sig_lvl)}%, boundary = {boundary})")
         nm = p.names(self.series_names, len(self.alarm))
         cols = {"series": nm, "alarm": self.alarm}
-        if self.s0 == 0:  # one flat boundary per series; with s0 > 0 it is a path
+        if self.s0 == 0 and self.boundary_type != "fluc":  # flat; otherwise it is a path
             cols["boundary"] = self.boundary
         return p.show(head, p.table(cols))
 
@@ -184,9 +208,14 @@ def monitor(
     [0, floor(T*s0)) instead of being fixed at 0, compared against his
     k-varying boundary function.
 
-    `boundary = "fluc"` implements Homm & Breitung (2012)'s FLUC detector:
-    their DF_{t/n} is likewise exactly radf()'s `badf` sequence, compared
-    against a published constant from their Table 7.
+    `boundary = "fluc"` implements Homm & Breitung (2012)'s FLUC detector.
+    The statistic is the expanding-window ADF t-statistic without an
+    intercept, computed on the series minus its first observation. It raises
+    an alarm when it exceeds sqrt(b + log(t / T*)), where b is the published
+    constant of their Table 7(i) for the training length and the horizon
+    n / T*. The boundary rises with t. The table assumes a random walk
+    without drift under the null hypothesis. It covers training lengths up to
+    100, and longer training windows use the values for 100.
 
     `boundary = "bootstrap"` implements Phillips & Shi (2020): the
     boundary is each series' GSADF critical value from radf_wb_ps_cv() on
@@ -205,14 +234,20 @@ def monitor(
         raise ValueError("minw must be a positive integer greater than 2")
     t_star = _training_window(r_star, n, min_len=minw + lag + 1)
 
-    if boundary == "kurozumi" and s0 > 0:
-        s_bar = (n - t_star) / t_star
-        q = _kurozumi_gsadf_q(sig_lvl, s_bar, s0)
-        a, b, c = _KUROZUMI_GSADF_ABC[min(_KUROZUMI_GSADF_ABC, key=lambda s: abs(s - s0))]
+    if boundary == "fluc" or (boundary == "kurozumi" and s0 > 0):
         k_seq = np.arange(1, n - t_star + 1)
-        boundary_path = q * (a + b * np.log(c + k_seq / t_star))
+        if boundary == "fluc":
+            s0 = 0
+            q = _hb_fluc_q(sig_lvl, t_star, n / t_star)
+            boundary_path = np.sqrt(q + np.log(1 + k_seq / t_star))
+            stats = [_fluc_stat(x[:, j], t_star, lag) for j in range(nc)]
+        else:
+            q = _kurozumi_gsadf_q(sig_lvl, (n - t_star) / t_star, s0)
+            a, b, c = _KUROZUMI_GSADF_ABC[min(_KUROZUMI_GSADF_ABC, key=lambda s: abs(s - s0))]
+            boundary_path = q * (a + b * np.log(c + k_seq / t_star))
+            stats = [_kurozumi_gsadf_stat(x[:, j], t_star, s0) for j in range(nc)]
 
-        stat_path = np.column_stack([_kurozumi_gsadf_stat(x[:, j], t_star, s0) for j in range(nc)])
+        stat_path = np.column_stack(stats)
         alarm = np.full(nc, np.nan)
         for j in range(nc):
             breach = np.where(stat_path[:, j] > boundary_path)[0]
@@ -228,7 +263,7 @@ def monitor(
             lag=lag,
             n=n,
             sig_lvl=sig_lvl,
-            boundary_type="kurozumi",
+            boundary_type=boundary,
             s0=s0,
             series_names=columns,
         )
@@ -250,13 +285,7 @@ def monitor(
         iters = nboot
     else:
         stat_path = full.badf
-        if boundary == "kurozumi":
-            s_bar = (n - t_star) / t_star
-            q = _kurozumi_sadf_q(sig_lvl, s_bar)
-        else:
-            k = n / t_star
-            q = _hb_fluc_q(sig_lvl, t_star, k)
-        boundary_vec = np.full(nc, q)
+        boundary_vec = np.full(nc, _kurozumi_sadf_q(sig_lvl, (n - t_star) / t_star))
 
     alarm = np.full(nc, np.nan)
     for j in range(nc):
