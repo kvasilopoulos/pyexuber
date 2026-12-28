@@ -13,7 +13,7 @@ def kernel_purge(y: np.ndarray, kernel: str = "gaussian", h: float | None = None
     """Kernel-purged transform (eq. 4-5): x_t = cumsum(Delta y_t /
     sigma_hat_t). Feed the result to `radf()`. The null distribution of the purged
     statistic is proven identical to the standard homoskedastic GSADF null
-    (Theorem 1 and Remark 3.2 of Harvey, Leybourne, Taylor & Zu 2024), so no
+    (Theorem 2 and Remark 3.2 of Harvey, Leybourne, Taylor & Zu 2024), so no
     new critical-value machinery is needed."""
     y = np.asarray(y, dtype=float)
     tn = len(y) - 1
@@ -30,7 +30,18 @@ def radf_kp(
     cumulating the series' first differences after dividing each by a
     kernel spot-volatility estimate, then runs the ordinary
     (with-intercept) `radf()` on the purged series. `radf_mc_cv()` applies
-    directly to the result (see module docstring / Details above)."""
+    directly to the result (see module docstring / Details above).
+
+    Settings of the authors: a minimum window of 10% of the sample, a Gaussian
+    kernel with `h = 0.1 * T ** -0.25` and no lags, which is `radf_kp(y,
+    minw=int(0.1 * n))`. The default minimum window here is `psy_minw(n)`. The
+    authors compare the statistic with finite-sample critical values simulated
+    for the purged series (Table I). For `gsadf` at the 5% level they are
+    1.828 for 100 observations, 1.789 for 200 and 1.935 for 400. The values of
+    `radf_mc_cv()` are the same in the limit and higher in samples of this
+    size, so the test is conservative with them. The version without an
+    intercept and the union of the two are not available.
+    """
     from exuber.radf import radf
 
     x, columns = _to_2d_array(data)

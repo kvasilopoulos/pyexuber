@@ -48,6 +48,13 @@ def radf_sign(data, minw: int | None = None) -> RadfResult:
     first differences. It is exactly invariant to heteroskedasticity, even when
     the volatility varies over time, so no bootstrap is needed. Pair it with
     `radf_sign_cv()`.
+
+    Settings of the authors: a minimum window of 10% of the sample and no
+    intercept, which is `radf_sign(y, minw=int(0.1 * n))` with
+    `radf_sign_cv(n, minw=int(0.1 * n))`. The default minimum window here is
+    `psy_minw(n)`. Their corrections for serial correlation are not available.
+    The paper counts an unchanged price as a fall, and this function gives it
+    the value zero.
     """
     x, columns = _to_2d_array(data)
     minw = minw if minw is not None else psy_minw(x.shape[0])
@@ -64,6 +71,10 @@ def radf_sign_cv(
     once under a plain random walk. `sadf_cv`/`gsadf_cv` (minw/n = 0.1) can be checked
     against the paper's Table 1 asymptotic sPWY/sPSY rows: (2.410, 2.734,
     3.248) and (2.933, 3.180, 3.655).
+
+    Settings of the authors: 2000 replications, as here, and a minimum window
+    of 10% of the sample, `minw=int(0.1 * n)`. The default minimum window here
+    is `psy_minw(n)`.
     """
     return _mc_cv_grid(n, minw, nrep, seed, TRANSFORM_SIGN, method="Sign-Based MC")
 
@@ -75,6 +86,10 @@ def radf_sign_dm(data, minw: int | None = None) -> RadfResult:
     Leybourne, Tatlow & Zu 2025) its level-shift robustness, under a
     strictly weaker assumption (no zero-median requirement). Pair with
     `radf_sign_dm_cv()`.
+
+    Settings of the authors: `radf_sign_dm(y, minw=int(0.1 * n))` with
+    `radf_sign_dm_cv(n, minw=int(0.1 * n))`. The default minimum window here
+    is `psy_minw(n)`.
     """
     x, columns = _to_2d_array(data)
     minw = minw if minw is not None else psy_minw(x.shape[0])
@@ -87,7 +102,12 @@ def radf_sign_dm_cv(
     n: int, minw: int | None = None, nrep: int = 2000, seed: int | None = None
 ) -> RadfCv:
     """Monte Carlo critical values for `radf_sign_dm()`. Pivotal like
-    `radf_sign_cv()`, simulated once under a plain random walk."""
+    `radf_sign_cv()`, simulated once under a plain random walk.
+
+    Settings of the authors: 2000 replications, as here, and a minimum window
+    of 10% of the sample, `minw=int(0.1 * n)`. The default minimum window here
+    is `psy_minw(n)`.
+    """
     return _mc_cv_grid(
         n, minw, nrep, seed, TRANSFORM_SIGN_DEMEAN, method="Sign-Based MC (demeaned)"
     )

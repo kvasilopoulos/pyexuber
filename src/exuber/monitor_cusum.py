@@ -146,10 +146,22 @@ def monitor_cusum(
     `type = "kernel"` uses Astill, Harvey, Leybourne, Taylor & Zu (2023)'s
     volatility-robust "CUSUMV" modification: each first difference is
     standardized by its own one-sided kernel spot-variance estimate (their
-    eq. 6-7, bandwidth `h`, default 20, the value they recommend on empirical grounds)
-    instead of a single running variance, before cumulating. Their
+    eq. 6-7, bandwidth `h`, default 20) instead of a single running variance,
+    before cumulating. Their
     Corollary 1 establishes the same boundary function still controls the
     false-alarm rate under time-varying volatility.
+
+    Settings of the authors. Homm & Breitung derive `b_alpha=4.6` for the 5%
+    level, but their simulations use the finite-sample constants of Table 8
+    and a training window of one fifth of the sample (`boundary="finite"`,
+    `r_star=0.2`). The default is the asymptotic constant because it holds
+    for every training length and horizon. Their version for a series with a
+    drift is not available, and an upward trend can raise a false alarm.
+    Astill et al. choose the bandwidth at each date by local
+    cross-validation (the value 20 that they recommend is the length of the
+    cross-validation window) and leave the current observation out of the
+    variance. Here `h` is fixed and the current observation is included, so
+    their version is not available.
     """
     if kernel not in ("gaussian", "uniform"):
         raise ValueError("kernel must be 'gaussian' or 'uniform'")

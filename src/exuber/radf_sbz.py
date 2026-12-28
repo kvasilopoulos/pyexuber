@@ -47,7 +47,14 @@ def radf_sbz(
     """WLS/kernel-volatility bubble statistic (supBZ), Harvey, Leybourne &
     Zu (2019). Pair with `radf_sbz_cv()` for critical values, or
     `radf_sbz_union()` for the paper's own union-of-rejections test
-    against the classic supDF statistic."""
+    against the classic supDF statistic.
+
+    Settings of the authors: a minimum window of 10% of the sample, a Gaussian
+    kernel, a bandwidth chosen by leave-one-out cross-validation between
+    1/(2T) and 1/6, no intercept and no lags. The call is `radf_sbz(y,
+    minw=int(0.1 * n))`, and their statistic is `sadf`. The default minimum
+    window here is `psy_minw(n)`.
+    """
     x, columns = _to_2d_array(data)
     nr, nc = x.shape
     minw = minw if minw is not None else psy_minw(nr)
@@ -88,7 +95,12 @@ def radf_sbz_cv(
     critical values for the supBZ statistic of `radf_sbz()`. The null
     distribution of supBZ depends on the WLS weighting, so it needs its own
     data-dependent critical values. The sign-based and STADF tests are
-    pivotal and do not."""
+    pivotal and do not.
+
+    Settings of the authors: normal multipliers, 499 draws and a minimum
+    window of 10% of the sample, which is `radf_sbz_cv(y, minw=int(0.1 * n))`.
+    The default minimum window here is `psy_minw(n)`.
+    """
     x, columns = _to_2d_array(data)
     nr, nc = x.shape
     minw = minw if minw is not None else psy_minw(nr)
@@ -172,7 +184,14 @@ def radf_sbz_union(
     paper's Section 2.3). The joint bootstrap draw is required for the
     union's size guarantee (Theorem 3) to hold, which is why this stays
     one bundled function and not a statistic and critical-value pair. For the
-    supBZ-only route, see `radf_sbz()` and `radf_sbz_cv()`."""
+    supBZ-only route, see `radf_sbz()` and `radf_sbz_cv()`.
+
+    Settings of the authors: `radf_sbz_union(y, minw=int(0.1 * n))`, with 499
+    draws. The default minimum window here is `psy_minw(n)`. The paper scales
+    supBZ with the ratio of critical values at the level of the test. This
+    function always uses the ratio at the 5% level, so the versions for 10%
+    and 1% are not available.
+    """
     x, columns = _to_2d_array(data)
     nr, nc = x.shape
     minw = minw if minw is not None else psy_minw(nr)

@@ -142,9 +142,9 @@ class DatingKnpResult:
 
 def dating_knp(data, trim: float = 0.05, omit: bool = True, breaks: int = 2) -> DatingKnpResult:
     """Bias-corrected bubble dating (Kejriwal, Nguyen & Perron 2025).
-    Dates a single bubble episode (origination, collapse) by minimising a
-    residual-omission-corrected sum of squared residuals over a
-    three-regime model (unit root, explosive, unit root resuming from a
+    Dates bubble episodes (origination, collapse) by minimising a
+    residual-omission-corrected sum of squared residuals over a model with
+    alternating regimes (unit root, explosive, unit root resuming from a
     shifted level after an instantaneous collapse). Plain OLS over this
     model is provably inconsistent: the origination-date estimate
     converges to the true collapse date and not the origination date.
@@ -161,6 +161,12 @@ def dating_knp(data, trim: float = 0.05, omit: bool = True, breaks: int = 2) -> 
     breaks is the number of break dates (the paper's m): 2 per bubble, an
     odd number letting the last bubble run to the sample end. breaks > 2
     uses KNP's dynamic programme (exact global minimiser, O(breaks * n^2)).
+
+    Settings of the authors. They report their results with a trimming of
+    0.10 (`trim=0.1`) and describe those for 0.05 as very similar. The
+    default is 0.05 because it allows shorter episodes and matches
+    dating_hls() and dating_pdc(). The omission and the given number of
+    breaks follow the paper.
     """
     if breaks < 1:
         raise ValueError("breaks must be a positive integer")

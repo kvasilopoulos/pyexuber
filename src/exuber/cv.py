@@ -248,6 +248,16 @@ def radf_wb_cv(
     appropriate when the return distribution of the series is notably
     right-skewed, for example cryptocurrency returns, which are the
     application in the paper. At most one of `dist_rad`/`dist_skew` may be True.
+
+    Settings of the authors: Harvey et al. use a minimum window of 10% of the
+    sample, 499 draws, normal multipliers, no lags and the SADF statistic,
+    which is `radf_wb_cv(y, minw=int(0.1 * n), nboot=499)`. The default
+    minimum window here is `psy_minw(n)`. `dist_rad` is not in the paper.
+    Hafner also uses a 10% window, with 5000 draws. That paper resamples the
+    residuals of an autoregression with an intercept and computes the
+    statistic with the same lags. `dist_skew=True` changes the multiplier only
+    and applies it to the first differences. The rest of the procedure is not
+    available.
     """
     r = _radf_wb_hlst(data, minw, nboot, dist_rad, dist_skew, seed)
 
@@ -369,7 +379,17 @@ def radf_wb_ps_cv(
     """Wild bootstrap critical values, Phillips & Shi (2020) variant: fit a
     null AR model, resample its residuals. Unlike radf_wb_cv()'s HLST
     multiplier bootstrap, this supports a training-window boundary `tb`
-    (what monitor() would use it for)."""
+    (what monitor() would use it for).
+
+    Settings of the authors: the minimum window is the default here, with 999
+    draws and series that cover the minimum window plus 24 months. The lag is
+    chosen by BIC with a maximum of 6 in every subsample, which is not
+    available. The closest call is `radf_wb_ps_cv(y, nboot=999, adflag=6,
+    type="bic", tb=minw + 24 - 1)`. The criterion then chooses the order of
+    the null model only, and the bootstrap statistics have 6 lags. As in the
+    paper (eq. 19), the null model has an intercept and the bootstrap series
+    are built without it.
+    """
     r = _radf_wb_ps(data, minw, nboot, adflag, type, tb, seed)
 
     adf_cv = np.quantile(r["adf"], PCNT, axis=0).T
@@ -505,7 +525,16 @@ def radf_sb_cv(
     differences where the paper has `lag`: when the differences are
     autocorrelated (0.3) and `lag=0`, the paper's version rejects 20% of the
     time and this one 3.2%. Power is the same or slightly higher.
-    `settings="paper"` gives the published version."""
+    `settings="paper"` gives the published version.
+
+    Settings of the authors: Pavlidis et al. use a minimum window of 36
+    observations and report results for 4 lags, which is `radf_sb_cv(data,
+    minw=36, lag=4, settings="paper")`. Their number of draws is not stated.
+    Pedersen & Schuette use BIC with a maximum lag of `int(8 * (n / 100) **
+    0.25)` and 899 draws, so the closest call is `radf_sb_cv(y, type="bic",
+    max_lag=int(8 * (n / 100) ** 0.25), nboot=899, settings="paper")`. Their
+    bootstrap series have no intercept, which is not available.
+    """
     r = _radf_sb(data, minw, lag, nboot, type, max_lag, seed, settings)
 
     bsadf_cv = np.quantile(r["bsadf_panel"], PCNT, axis=1).T

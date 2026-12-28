@@ -190,6 +190,19 @@ def datestamp(
     With neither rule 39% of random walks of 100 observations get an episode
     at the 5% level. The default gives 5.0% and the paper's rule 4.8%, and the
     default finds more bubbles (90% against 87% in the same simulation).
+    The other settings agree with the paper: the 5% level, critical values
+    from 2000 Monte Carlo replications and, in radf(), no lags and a minimum
+    window of 0.01 + 1.8 / sqrt(n) of the sample. The paper lets the minimum
+    duration depend on the frequency of the data, as delta * log(n), which is
+    `min_duration=psy_ds(n, delta=...)`.
+
+    For `option="svadf"` the thresholds are those of Sarkar & Wells (2026),
+    who calibrate them for the coefficient-based version of the statistic.
+    Here they are compared with the t-statistic. With daily data the authors
+    also ask for two calendar months above the origination threshold and one
+    month below the collapse threshold. The default imposes neither rule, and
+    `min_duration` applies one length to both, so their version is not
+    available.
 
     The DatestampResult prints in the layout of R's print.ds_radf(): a
     header line with min_duration and the method, then one table of episodes

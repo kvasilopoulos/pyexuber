@@ -224,6 +224,24 @@ def monitor(
     sequence. `nboot`/`type`/`seed` are ignored by the other boundaries.
 
     `sig_lvl` must be one of 90, 95, 99 (the levels both tables tabulate).
+
+    Settings of the authors. The statistic and the critical values of the
+    default are those of Kurozumi (2020), who uses s0 of 0, 0.4 and 0.8 and
+    training windows of 50, 100 and 200 observations. With serially
+    correlated errors he selects up to 4 lags by BIC at each date, which is
+    not available, and with s0 > 0 `lag` is ignored. The default of R's
+    monitor() is the bootstrap boundary of Phillips & Shi (2020). They have
+    no separate training window: they fit the null model on the full sample,
+    use 999 replications (`nboot=999`), control the size over a span that the
+    user chooses (two years of monthly data in their application) and select
+    up to 6 lags by BIC in each sub-sample. We fit the null model on the
+    training window only, because a user who monitors in real time does not
+    have the later data. For their procedure, pass
+    radf_wb_ps_cv(y, nboot=999, tb=psy_minw(n) + 23) and radf(y) to
+    datestamp(). The choice of the lag in each sub-sample is not available.
+    With `boundary="fluc"` the settings are those of Homm & Breitung (2012),
+    whose simulations use a training window of one fifth of the sample
+    (`r_star=0.2`).
     """
     if boundary not in ("bootstrap", "kurozumi", "fluc"):
         raise ValueError("boundary must be 'bootstrap', 'kurozumi' or 'fluc'")

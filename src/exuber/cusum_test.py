@@ -77,7 +77,13 @@ def cusum_test(data, sig_lvl: float = 95, type: str = "cs") -> CusumTestResult:
     rejecting when the cumulated squared increments drift too far above or
     below their full-sample average. The paper finds the CUSUM type loses
     almost all power once the explosive coefficient is genuinely
-    stochastic; see ssu_test() for its more powerful statistics."""
+    stochastic; see ssu_test() for its more powerful statistics.
+
+    Settings of the authors: the defaults are those of the paper, with no
+    minimum window, a variance of the differences computed without subtracting
+    their mean, and the critical values of Table I. CSSQ and GCSSQ have half
+    of the level in each tail.
+    """
     if type not in _TYPES:
         raise ValueError(f"type must be one of {_TYPES}")
     x, columns = _to_2d_array(data)

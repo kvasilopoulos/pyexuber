@@ -173,6 +173,16 @@ def dating_hlw(
     runs separated by at most `join` non-rejections, each at least ln(T)
     long, count as one episode. The default is 3, the value in the paper, and
     0 turns the rule off.
+
+    Settings of the authors. `trim`, `minw`, `min_duration` and `join` have
+    the values of the paper by default. Three settings differ. The authors
+    use one lag in step 1, and here it has no lags and no argument to change
+    this. They test at the 5% level and do not state how they obtain the
+    critical values, and the default here is a wild bootstrap with 199
+    replications, which protects the detection against changing volatility
+    (pass `cv` for another set). They let the collapse regime be half as long
+    as the others and the final regime as short as one observation, whereas
+    `trim` applies to every regime.
     """
     x, columns = _to_2d_array(data)
     n, nc = x.shape

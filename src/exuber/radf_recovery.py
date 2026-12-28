@@ -193,6 +193,15 @@ def radf_recovery(
     recovery segment counts as the first up-crossing. With
     min_duration=psy_ds(n) the mean bias of f_c is under two observations.
     The caveat is issued as a UserWarning only for min_duration=0.
+
+    Settings of the authors. They apply the crossing rule to every series.
+    The condition that the reverse GSADF rejects is ours and cannot be
+    switched off. Without it the rule dates 26.5% of random walks at the 5%
+    level (n=100), and with it 4.5%. Their simulations use a minimum window
+    of 24 observations for a sample of 100, no lags and critical values from
+    2000 replications (`minw=24, nrep=2000`). In their application they ask
+    for a minimum duration of one year and select up to 4 lags by BIC, which
+    is not available.
     """
     if sig_lvl not in SIG_IDX:
         raise ValueError("sig_lvl must be one of 90, 95, 99")

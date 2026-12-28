@@ -105,6 +105,15 @@ def radf_tt(
     estimate, after which the usual (homoskedastic) recursive sup-ADF
     critical values apply, so no bootstrap is needed. Pair it with
     `radf_tt_cv()`.
+
+    Settings of the authors: the uniform kernel, the minimum window and the
+    absence of lags are as in their simulations. The default bandwidth `T **
+    (-2 / 5)` is the example of Section 4. The simulations choose it by
+    leave-one-out cross-validation between `T ** -0.5` and `T ** -0.3`, which
+    is not available, but `h` accepts your own value. The statistic of the
+    paper (eq. 17) uses one variance estimate for the full sample, and this
+    one uses the residual variance of each window. The Gaussian kernel of the
+    paper is truncated at -1 and 1, and the one here is not.
     """
     x, columns = _to_2d_array(data)
     nr, nc = x.shape
@@ -142,5 +151,9 @@ def radf_tt_cv(
     can be checked against Whitehouse (2019)'s published asymptotic
     triple, quoted in the paper's footnote 4: for minw/n = 0.1, (10%, 5%,
     1%) = (2.319, 2.626, 3.223).
+
+    Settings of the authors: they use the asymptotic values above. This
+    function simulates values at the `n` you give, so use `minw=int(0.1 * n)`
+    and a large `n` to approach them.
     """
     return _mc_cv_grid(n, minw, nrep, seed, TRANSFORM_NONE, method=TT_METHOD)

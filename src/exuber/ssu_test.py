@@ -196,6 +196,15 @@ def ssu_test(
     radf(data, lag=0) against `cv` (a RadfCv, by default radf_crit(n)), and it
     needs the compiled `_core` extension. All critical values are the
     published asymptotic constants of Table I.
+
+    Settings of the authors: the minimum windows, the regressions and the
+    critical values are those of the paper, so the defaults give its SSU test
+    at the 5% level. The authors recommend the union, `ssu_test(y,
+    union=True)`. They do not state which critical values they use for SADF
+    and GSADF in it. The size of SSU depends on the starting level of the
+    series. With 100 observations at the 5% level it rejects 7.8% of random
+    walks that start at 0 and 2.8% of those that start at 173, the starting
+    level in the paper, which reports 3.7%.
     """
     if type not in ("ssu", "gssu"):
         raise ValueError("type must be 'ssu' or 'gssu'")

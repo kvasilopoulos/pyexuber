@@ -75,6 +75,14 @@ def dating_hls(data, trim: float = 0.05) -> DatingHlsResult:
     breakpoints within each of four candidate regime structures and lets
     BIC pick the structure itself. It needs no critical values, because it
     selects a model and does not test a hypothesis.
+
+    Settings of the authors. The minimum regime length is 0.1 of the sample
+    in their simulations (`trim=0.1`) and 0.05 in their application, the
+    default. They let the collapse regime be half as long and the final
+    regime as short as one observation. Here `trim` applies to every regime,
+    so this part of their version is not available. They date a series only
+    after the GSADF test rejects at the 5% level, with one lag and critical
+    values from 10,000 replications. Run radf(y, lag=1) first for this.
     """
     x, columns = _to_2d_array(data)
     n, nc = x.shape

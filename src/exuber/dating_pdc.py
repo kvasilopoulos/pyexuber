@@ -154,6 +154,16 @@ def dating_pdc(
     fit OLS first, smooth its fitted regime residuals' squares via a
     Nadaraya-Watson spot-volatility estimator, and re-run the same
     sequential search weighted by the inverse estimated spot variance.
+
+    Settings of the authors. Pang, Du & Chong fit three regimes and search
+    the first break between 5% and 95% of the sample, as the defaults do.
+    Kurozumi & Skrobotov fit four regimes (`regimes=4`) and choose the number
+    of regimes by BIC in their application, which is not available. Their
+    version for time-varying volatility is `regimes=4, type="wls"`, with the
+    Gaussian kernel and leave-one-out bandwidth used here. They exclude 5% of
+    the full sample at each end of every search, whereas `trim` applies to
+    the sub-sample that is searched. They found almost no difference between
+    5% and 1%.
     """
     if regimes not in (3, 4):
         raise ValueError("regimes must be 3 or 4")

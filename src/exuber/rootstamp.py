@@ -49,10 +49,21 @@ def rootstamp(y, sig_lvl: int = 95, type: str = "normal") -> RootstampEst:
     """Confidence interval and doubling time for an explosive AR(1) root.
 
     Fits the no-intercept AR(1) y_t = rho*y_{t-1} + e_t and reports rho
-    with a CI (type="normal": Guo, Sun & Wang's asymptotically-standard-
-    normal t-statistic Wald interval, valid under drift/weak dependence;
-    type="cauchy": Phillips & Magdalinos's fixed-root eq. 27 Cauchy
-    interval) and the implied doubling time log(2)/log(rho).
+    with a CI and the implied doubling time log(2)/log(rho). type="normal"
+    is a Wald interval, valid for i.i.d. errors when the episode has no
+    drift. type="cauchy" is the fixed-root interval of Phillips & Magdalinos
+    (2007, eq. 27).
+
+    Settings of the authors. Guo, Sun & Wang (2019) recommend the t-statistic
+    from a regression with an intercept, which is normal with or without a
+    drift, and a long-run variance for serially correlated errors. Neither is
+    available. We omit the intercept because the series then grows by a
+    constant factor, which is what the doubling time measures. In their
+    simulations (100 observations, 5% level) the test without an intercept
+    rejects the true root in 5% of samples with no drift and in 28% to 97%
+    of samples with one. They also end the sample at the highest point of the
+    episode, so pass the observations from the start to the peak for their
+    choice.
     """
     if type not in ("normal", "cauchy"):
         raise ValueError("type must be 'normal' or 'cauchy'")
@@ -140,7 +151,13 @@ def rootstamp_episodes(
     data, ds: dict[str, list[Episode]], sig_lvl: int = 95, type: str = "normal"
 ) -> RootstampEpisodes:
     """Run rootstamp() on every episode of a datestamp() result `ds`,
-    computed on `data` (the same array/DataFrame passed to radf())."""
+    computed on `data` (the same array/DataFrame passed to radf()).
+
+    Each fit uses the dates from the start of the episode to the last one
+    above the critical value. The rootstamp() of R also includes the End
+    date, the first one below it, so the two packages give different
+    estimates for an episode that has ended.
+    """
     x, columns = _to_2d_array(data)
     nc = x.shape[1]
     names = columns or [f"series{i + 1}" for i in range(nc)]
