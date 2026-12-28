@@ -455,6 +455,7 @@ def _radf_sb(
     seed: int | None = None,
     extra_lag: int = 1,
     center: bool = True,
+    intercept: bool = True,
 ) -> dict:
     from . import _core  # lazy: see radf.py's radf() for why
 
@@ -494,10 +495,12 @@ def _radf_sb(
         initmat[j, :] = ym[0, 1:]
         coefmat[j, :] = coef
         resmat[:, j] = res
+    if not intercept:
+        coefmat[:, 0] = 0.0
 
     # One replication draws a single set of residual indices for every
     # series, which keeps their cross-sectional dependence. The recursion
-    # keeps the fitted intercept, so the bootstrap carries the drift of the
+    # keeps the fitted intercept by default, so the bootstrap carries the drift of the
     # data, as radf() sees it (exuber 2.1.0). exubercore returns the panel
     # BSADF, the mean of the series' BSADF paths, one column per replication.
     rng = np.random.default_rng(seed)
@@ -524,6 +527,7 @@ def radf_sb_cv(
     seed: int | None = None,
     extra_lag: int = 1,
     center: bool = True,
+    intercept: bool = True,
 ) -> RadfSbCv:
     """Panel sieve bootstrap critical values (Pavlidis et al. 2016), with
     Pedersen & Schuette (2020)'s automatic AIC/BIC lag selection
@@ -539,16 +543,22 @@ def radf_sb_cv(
     rejects 20% of the time and this one 3.2%. Power is the same or slightly
     higher. `extra_lag=0, center=False` gives the published version.
 
+    With `intercept=True` the bootstrap series keep the intercept estimated from
+    the data, which carries their drift, as Pavlidis et al. do. Pedersen &
+    Schuette leave it out (`intercept=False`), and the test then rejects too
+    often when the data drift: with a drift of 0.2 per period, their version
+    rejects for 38% of panels of 5 random walks at the 5% level.
+
     Settings of the authors: Pavlidis et al. use a minimum window of 36
     observations and report results for 4 lags, which is `radf_sb_cv(data,
     minw=36, lag=4, extra_lag=0, center=False)`. Their number of draws is not
     stated. Pedersen & Schuette use BIC with a maximum lag of `int(8 * (n /
     100) ** 0.25)` and 899 draws, so the closest call is `radf_sb_cv(y,
     type="bic", max_lag=int(8 * (n / 100) ** 0.25), nboot=899, extra_lag=0,
-    center=False)`. Their bootstrap series have no intercept, which is not
-    available.
+    center=False, intercept=False)`. Their residuals come from a regression
+    that includes the lagged level, which is not available.
     """
-    r = _radf_sb(data, minw, lag, nboot, type, max_lag, seed, extra_lag, center)
+    r = _radf_sb(data, minw, lag, nboot, type, max_lag, seed, extra_lag, center, intercept)
 
     bsadf_cv = np.quantile(r["bsadf_panel"], PCNT, axis=1).T
     gsadf_cv = np.quantile(r["gsadf_panel"], PCNT)
@@ -570,10 +580,11 @@ def radf_sb_distr(
     seed: int | None = None,
     extra_lag: int = 1,
     center: bool = True,
+    intercept: bool = True,
 ) -> RadfSbDistr:
     """Distribution of the panel GSADF statistic under the sieve
-    bootstrap. `extra_lag` and `center` are as in radf_sb_cv()."""
-    r = _radf_sb(data, minw, lag, nboot, type, max_lag, seed, extra_lag, center)
+    bootstrap. The arguments are those of radf_sb_cv()."""
+    r = _radf_sb(data, minw, lag, nboot, type, max_lag, seed, extra_lag, center, intercept)
     return RadfSbDistr(
         gsadf_panel_distr=r["gsadf_panel"],
         method=r["method"], minw=r["minw"], n=r["n"], iter=nboot, lag=r["lag"],

@@ -224,6 +224,15 @@ def test_radf_sb_cv_version_of_the_paper(lag):
         radf_sb_cv(data, extra_lag=-1)
 
 
+def test_radf_sb_intercept_carries_the_drift():
+    """intercept=False leaves the drift of the data out of the bootstrap."""
+    e = np.random.default_rng(5).normal(size=(80, 3))
+    data = np.cumsum(0.5 + e, axis=0)
+    kept = radf_sb_distr(data, nboot=200, seed=9).gsadf_panel_distr
+    dropped = radf_sb_distr(data, nboot=200, seed=9, intercept=False).gsadf_panel_distr
+    assert np.median(kept) - np.median(dropped) > 0.3
+
+
 def test_radf_sb_distr_shapes():
     rng = np.random.default_rng(8)
     n = 55
