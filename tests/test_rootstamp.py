@@ -84,6 +84,31 @@ def test_rootstamp_rejects_bad_args():
         rootstamp(y, type="bogus")
     with pytest.raises(ValueError):
         rootstamp(y, sig_lvl=30)
+    with pytest.raises(ValueError, match="intercept=False"):
+        rootstamp(y, type="cauchy", intercept=True)
+
+
+def test_rootstamp_intercept_is_ols_with_a_constant():
+    rng = np.random.default_rng(7)
+    y = np.zeros(120)
+    for t in range(1, 120):
+        y[t] = 0.5 + 1.03 * y[t - 1] + rng.normal()
+    fit = rootstamp(y, intercept=True)
+    X = np.column_stack([np.ones(119), y[:-1]])
+    coef, rss, *_ = np.linalg.lstsq(X, y[1:], rcond=None)
+    se = math.sqrt(rss[0] / (119 - 2) * np.linalg.inv(X.T @ X)[1, 1])
+    assert (fit.mu, fit.rho, fit.se) == pytest.approx((coef[0], coef[1], se), rel=1e-10)
+    assert rootstamp(y).mu == 0.0
+
+
+def test_rootstamp_agrees_with_r():
+    # R values from exuber's test-rootstamp.R, same series
+    y = 0.5 + 3 * 1.04 ** np.arange(60) + np.sin(np.arange(1, 61))
+    fit = rootstamp(y, intercept=True)
+    assert fit.rho == pytest.approx(1.035542859424142, rel=1e-14)
+    assert fit.mu == pytest.approx(0.013276201910025875, rel=1e-12)
+    assert fit.se == pytest.approx(0.012212876790666202, rel=1e-14)
+    assert rootstamp(y).rho == pytest.approx(1.0363358872778108, rel=1e-14)
 
 
 def test_rootstamp_episodes_matches_direct_call():
