@@ -132,7 +132,15 @@ def _radf_mc(n: int, minw: int | None = None, nrep: int = 1000, seed: int | None
 def radf_mc_cv(
     n: int, minw: int | None = None, nrep: int = 1000, seed: int | None = None
 ) -> RadfCv:
-    """Monte Carlo critical values for the recursive unit root tests."""
+    """Monte Carlo critical values for the recursive unit root tests.
+
+    Settings of the authors: Phillips, Shi & Yu (2015) use 2000 replications of
+    a random walk with normal errors, which is `radf_mc_cv(n, nrep=2000)`. The
+    default of 1000 saves time, and the shared store behind radf_crit() has
+    2000. Their random walk has a drift of 1/n in each period and this one has
+    none. Phillips, Wu & Yu (2011) use a minimum window of 10% of the sample and
+    10000 replications: `radf_mc_cv(n, minw=int(0.1 * n), nrep=10000)`.
+    """
     r = _radf_mc(n, minw, nrep, seed)
 
     adf_cv = np.quantile(r["adf"], PCNT)

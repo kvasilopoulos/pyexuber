@@ -53,10 +53,21 @@ def radf_common(data, minw: int | None = None, r: int = 1) -> RadfCommonResult:
     components are kept in `.loadings`/`.explained_variance_ratio` for
     inspection; detection always uses PC1.
 
-    Use radf_common_cv() for the critical values, and not radf_mc_cv().
-    radf_mc_cv() does not depend on the panel width N, and independent
-    validation found it badly undersized here once N grows past a handful of
-    series (docs/multivariate.md, "Independent validation (2026-08-09)").
+    Use radf_common_cv() for the critical values when the series may be
+    unrelated. The values of radf_mc_cv() are then much too low. They apply
+    when the series share one I(1) factor, which is the null model of the paper
+    (Theorem 4.3), and radf_common_cv() is conservative in that case. See
+    docs/multivariate.md.
+
+    Settings of the authors: the minimum window is the default here. The authors
+    do not remove the mean of each series before they extract the factor, which
+    is `radf(x @ np.linalg.eigh(x.T @ x)[1][:, -1])`. They choose the lag by BIC
+    with at most four, which is not available, and this function has no lags.
+    Their critical values are those of
+    `radf_wb_ps_cv(x @ res.loadings[:, 0], nboot=5000, tb=psy_minw(n) + 11)` for a
+    result `res`, except that their bootstrap series also contain the
+    estimated intercept. (From the working paper, Cowles Foundation Discussion
+    Paper 2251.)
     """
     x, columns = _to_2d_array(data)
     if x.shape[1] < 2:
@@ -95,19 +106,15 @@ def radf_common_cv(
 ) -> RadfCommonCv:
     """Critical values for radf_common(), simulated under its own null.
 
-    Theorem 4.3 of Chen, Phillips & Shi (2023) claims the PSY-on-PC1
-    statistic's limiting null is asymptotically identical to plain
-    univariate GSADF's, independent of the panel width N. Independent
-    validation found that this does not hold at practical N. The true null
-    quantile grows with N, which is the opposite of what a naive reading of
-    the finite-sample section of the paper suggests, and it reaches more than
-    double the 95% quantile of radf_mc_cv() at N=100. See
-    docs/multivariate.md, "Independent validation (2026-08-09)", for the full
-    finding.
+    Simulates an N-column panel of *independent* random walks, which has no
+    common factor. This null model is ours. In Chen, Phillips & Shi (2023) one
+    I(1) factor drives the whole panel when there is no bubble, and by their
+    Theorem 4.3 the critical values are then those of `radf_mc_cv(n, nrep=2000)`,
+    whatever the panel width. With independent series the 95% quantile grows with
+    N and reaches more than double that of radf_mc_cv() at N=100. See
+    docs/multivariate.md.
 
-    Simulates the null radf_common() actually needs: an N-column panel of
-    *independent* random walks, which has no true common factor and is the
-    sharpest possible null. It extracts PC1 and tests it exactly as
+    The function extracts PC1 and tests it exactly as
     radf_common() does. `N` must match the panel on which radf_common() was
     actually run, because, unlike radf_mc_cv(), this null distribution
     depends on it.

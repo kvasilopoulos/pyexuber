@@ -200,8 +200,8 @@ def contagion_reg(
     This is a minimal subset. It has the fixed-window AR(1) sequence (eq. 1),
     the Nadaraya-Watson regression at a single supplied d (eq. 6) and
     leave-one-out cross-validated bandwidth selection (eq. 7). The automatic
-    delay search of eq. 8 is not implemented, so call this once for each
-    candidate d and compare the fit. It is not a hypothesis test. The source
+    delay search of eq. 8 is not implemented, and the result does not contain
+    the cross-validated error that it compares. It is not a hypothesis test. The source
     paper does no formal inference on the coefficient (it gives no confidence
     bands and no significance test), and neither does this function, by
     design.
@@ -212,6 +212,12 @@ def contagion_reg(
     h: bandwidth; None selects it via leave-one-out CV (eq. 7).
     r_grid: evaluation points as fractions of the sample (default 100
     points over [0, 1]).
+
+    Settings of the authors: the window, the Gaussian kernel and the
+    cross-validated bandwidth are theirs. They choose the d between 0 and 12
+    with the smallest cross-validated error (eq. 8), and the default here is
+    d=0. For house prices in New Zealand they estimate delays of 0, 2 and 5
+    quarters.
     """
     y = np.asarray(y, dtype=float)
     core = np.asarray(core, dtype=float)

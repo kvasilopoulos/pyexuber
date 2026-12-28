@@ -172,6 +172,15 @@ def monitor_quantile(
     replicate costs a full statistic path, and the replicates run in
     exubercore on every hardware thread.
 
+    Settings of the authors: Wu, Shi & Wu monitor at the quantile selected by
+    their eq. 33, with bootstrap critical values from 199 replications (999 in
+    the application). For one series the closest call is
+    `monitor_quantile(y, tau=float(quantile_test(y).tau[0]),
+    boundary="bootstrap", nrep=199)`. They compute a new critical value at
+    every date, use an Epanechnikov kernel and, in the application, choose the
+    lag by BIC at every date. None of the three is available. The default is
+    `tau=0.5` because the asymptotic boundary is accurate there.
+
     Random numbers: the same `seed` gives different draws than in R. See the
     module docstring.
     """

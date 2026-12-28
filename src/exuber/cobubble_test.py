@@ -114,6 +114,13 @@ def cobubble_test(
     nboot: number of wild bootstrap replications.
     sig_lvl: one of 90, 95 or 99, as for sig_lvl in datestamp().
     seed: optional seed for the bootstrap draws.
+
+    Settings of the authors: Evripidou et al. use 500 replications in the
+    simulations (`nboot=500`), and `lag_grid=range(-12, 13)` with `nboot=5000`
+    for monthly metal prices. In that application they also replace the variance
+    in the statistic by the long-run variance of Newey & West (1994). This is not
+    available, so the test can reject too often when the residuals are
+    autocorrelated.
     """
     if sig_lvl not in (90, 95, 99):
         raise ValueError("sig_lvl must be one of 90, 95, 99")

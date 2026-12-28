@@ -131,6 +131,14 @@ def quantile_test(
     random-walk-plus-OLS-t-stat way radf_mc_cv() simulates its own `adf`
     critical value).
 
+    Settings of the authors: Wu, Shi & Wu select `tau` on the default grid and
+    use the same bandwidth. Their asymptotic critical values have 2000
+    replications (`nrep=2000`). They estimate the density with an Epanechnikov
+    kernel, where this function has a Gaussian one, and for the power results
+    and the application they use bootstrap critical values. In the application
+    they add up to three lags chosen by BIC. The kernel, the bootstrap and the
+    lags are not available.
+
     Random numbers: a given `seed` does not reproduce the critical-value
     draws of R's quantile_test(). The point statistics tstat, tau and delta
     do match bit for bit.
