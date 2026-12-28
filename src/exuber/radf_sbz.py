@@ -79,7 +79,7 @@ def radf_sbz(
     return RadfResult(
         adf=adf, badf=badf, sadf=sadf, bsadf=bsadf, gsadf=gsadf,
         bsadf_panel=bsadf_panel, gsadf_panel=gsadf_panel,
-        minw=minw, lag=0, n=nr, series_names=columns,
+        minw=minw, lag=0, n=nr, series_names=columns, data=x.copy(),
     )
 
 

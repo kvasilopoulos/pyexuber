@@ -7,7 +7,12 @@ from exuber._unroot import unroot
 
 
 def psy_minw(n: int) -> int:
-    """Default minimum window: (0.01 + 1.8/sqrt(n)) * n, floored."""
+    """Default minimum window: (0.01 + 1.8/sqrt(n)) * n, floored.
+
+    This is the rule that Phillips, Shi & Yu (2015) recommend. Their
+    application uses it (90 of 1680 months) and checks the results with windows
+    of 36, 48 and 60 months.
+    """
     return int(np.floor((0.01 + 1.8 / np.sqrt(n)) * n))
 
 
@@ -59,6 +64,8 @@ class RadfResult:
     # radf_sign_dm), whose R print method the result follows.
     test: str = "radf"
     kernel: str | None = None  # radf_tt() only
+    # (n, nc) the series themselves, which datestamp(option="svadf") needs
+    data: np.ndarray | None = None
 
     def __repr__(self) -> str:
         nm = p.names(self.series_names, len(self.adf))
@@ -82,6 +89,16 @@ def radf(data, minw: int | None = None, lag: int = 0) -> RadfResult:
     Mirrors exuber's R radf(data, minw, lag): same statistics (adf, badf,
     sadf, bsadf, gsadf, bsadf_panel, gsadf_panel), computed via the same
     exubercore::radf() routine exuber uses.
+
+    Settings of the authors: the defaults are those of Phillips, Shi & Yu
+    (2015), who use a minimum window of 0.01 + 1.8 / sqrt(n) of the sample and
+    no lags in their application. They advise a small fixed lag. In their Table
+    2 the GSADF test at the 5% level rejects a true unit root 6.1% of the time
+    with no lags, 13.0% with one and 78.7% with six (n = 100). Phillips, Wu & Yu
+    (2011) use the `sadf` statistic, a minimum window of 10% of the sample and
+    up to 12 lags, dropping the last one until it is significant. There is no
+    such search here. With a chosen lag k the call is
+    `radf(y, minw=int(0.1 * n), lag=k)`.
     """
     from . import _core  # lazy: keeps the dataclasses/psy_minw importable
     # without the compiled extension (e.g. for pure-Python unit tests).
@@ -121,4 +138,5 @@ def radf(data, minw: int | None = None, lag: int = 0) -> RadfResult:
         lag=lag,
         n=n,
         series_names=columns,
+        data=x.copy(),
     )

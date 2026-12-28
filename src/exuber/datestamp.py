@@ -13,10 +13,11 @@ purpose, because RadfResult does not yet keep the raw price or level series.
 whose asymptotic theory is in a companion paper that has not been peer
 reviewed) is a structurally different dating rule. We fold it
 in the way R's `datestamp.radf_obj()` does (see R/radf-methods.R and
-R/svadf.R). It reuses the `badf` sequence of `radf()` directly, so no `cv` is
-needed, and it compares that sequence with two closed-form thresholds that
-depend only on the sample size: `log(t)/10` for origination and `log(t)/2`
-for collapse (the calibration in Section 5.1 of the paper). Unlike the
+R/svadf.R). It computes the coefficient statistic `tau * (rho_hat - 1)` of
+the expanding windows from the data that the result carries, without lags, and
+compares it with two closed-form thresholds that depend only on the sample
+size, so no `cv` is needed: `log(tau)/10` for origination and `log(tau)/2` for
+collapse (the calibration in Section 5.1 of the paper). Unlike the
 options based on `cv`, which can find several episodes, it detects at most
 one origination and collapse pair per series.
 """
@@ -113,24 +114,39 @@ def svadf_threshold(t: np.ndarray, kind: str) -> np.ndarray:
     return np.log(t) / 10 if kind == "origination" else np.log(t) / 2
 
 
+def _svadf_stat(y: np.ndarray) -> np.ndarray:
+    """tau * (rho_hat - 1) of the regression with an intercept and no lags on
+    every window with tau = 1, 2, ... regression observations. The first two
+    entries are not defined."""
+    y = y - y[0]  # the regression has an intercept, so this only helps precision
+    x, dy = y[:-1], np.diff(y)
+    tau = np.arange(1, len(dy) + 1)
+    sxx = np.cumsum(x**2) - np.cumsum(x) ** 2 / tau
+    sxy = np.cumsum(x * dy) - np.cumsum(x) * np.cumsum(dy) / tau
+    with np.errstate(divide="ignore", invalid="ignore"):
+        return tau * sxy / sxx
+
+
 def _datestamp_svadf(result: RadfResult, min_duration: int) -> dict[str, list[Episode]]:
     """SV-ADF asymmetric-threshold dating (Sarkar & Wells 2026): unlike the
-    cv-based options, origination and collapse compare `badf` against two
+    cv-based options, origination and collapse compare the statistic with two
     different thresholds, so it does not reduce to a shared `tstat > crit`
     boolean. It detects at most one origination and collapse pair per series,
     which is the procedure of the paper."""
     warnings.warn(SVADF_CAVEAT, stacklevel=3)
-    badf = result.badf
-    pointer, nc = badf.shape
+    if result.data is None:
+        raise ValueError("option='svadf' needs the data: make `result` with radf()")
+    pointer, nc = result.badf.shape
     names = result.series_names or [f"series{i + 1}" for i in range(nc)]
     zadj = result.minw + result.lag
-    t_idx = zadj + np.arange(1, pointer + 1)
-    orig_thresh = svadf_threshold(t_idx, "origination")
-    coll_thresh = svadf_threshold(t_idx, "collapse")
+    # Row k is the window [0, zadj + k], whose regression has zadj + k observations.
+    tau = zadj + np.arange(pointer)
+    orig_thresh = svadf_threshold(tau, "origination")
+    coll_thresh = svadf_threshold(tau, "collapse")
 
     out: dict[str, list[Episode]] = {}
     for j in range(nc):
-        series = badf[:, j]
+        series = _svadf_stat(result.data[:, j])[tau - 1]
         above = np.where(series > orig_thresh)[0]
         if len(above) == 0:
             continue
@@ -140,7 +156,8 @@ def _datestamp_svadf(result: RadfResult, min_duration: int) -> dict[str, list[Ep
         start = orig_runs[0][0]
 
         below = np.where(series < coll_thresh)[0]
-        below = below[below > start]
+        # the collapse search starts log(n) periods after the origination (eq. 13)
+        below = below[below >= start + np.log(result.n)]
         end = pointer  # sentinel: one past the last row, meaning no collapse was found (ongoing)
         if len(below) > 0:
             coll_runs = [r for r in _stamp(below) if (r[1] - r[0]) >= min_duration]
@@ -196,9 +213,13 @@ def datestamp(
     duration depend on the frequency of the data, as delta * log(n), which is
     `min_duration=psy_ds(n, delta=...)`.
 
-    For `option="svadf"` the thresholds are those of Sarkar & Wells (2026),
-    who calibrate them for the coefficient-based version of the statistic.
-    Here they are compared with the t-statistic. With daily data the authors
+    For `option="svadf"` the statistic, the thresholds and the gap of log(n)
+    periods before the search for a collapse are those of Sarkar & Wells
+    (2026). The rule does not control the share of series that get an episode
+    by chance. With the default `min_duration=0`, 38% of random walks of 100
+    observations and 46% of 300 observations get one. With
+    `min_duration=psy_ds(n)` the shares are 12% and 22%, so we suggest that
+    you set it. With daily data the authors
     also ask for two calendar months above the origination threshold and one
     month below the collapse threshold. The default imposes neither rule, and
     `min_duration` applies one length to both, so their version is not

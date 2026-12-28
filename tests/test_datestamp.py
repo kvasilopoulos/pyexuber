@@ -3,7 +3,7 @@ import pytest
 
 from exuber import _settings
 from exuber.cv import RadfCv
-from exuber.datestamp import datestamp, svadf_threshold
+from exuber.datestamp import _svadf_stat, datestamp, svadf_threshold
 from exuber.radf import RadfResult, psy_ds
 
 
@@ -104,51 +104,67 @@ def _make_svadf_result(badf_col, minw=5, lag=0):
     )
 
 
-def test_datestamp_svadf_detects_origination_and_collapse():
-    # thresholds at these small t are well inside (-1, 2): -1 stays below
-    # orig_thresh, 2.0 clears it; -2.0 later clears (goes below) coll_thresh.
-    badf_path = [-1] * 5 + [2] * 5 + [-2] * 10
-    result = _make_svadf_result(badf_path)
-    with pytest.warns(UserWarning, match="has not been peer reviewed"):
-        out = datestamp(result, option="svadf")
+def _svadf_from_data(y, minw=19, **kw):
+    """A result with only the fields that option="svadf" reads."""
+    result = _make_svadf_result(np.zeros(len(y) - minw), minw=minw)
+    result.data = np.asarray(y, dtype=float)[:, None]
+    return datestamp(result, option="svadf", **kw)
 
-    assert list(out.keys()) == ["x"]
+
+def _bubble(crash=True):
+    y = 100 + np.cumsum(np.random.default_rng(1).normal(size=100))
+    for t in range(50, 70):
+        y[t] = 1.05 * y[t - 1]
+    if crash:
+        y[70:] += y[49] - y[70]
+    else:
+        for t in range(70, 100):
+            y[t] = 1.05 * y[t - 1]
+    return y
+
+
+def test_svadf_stat_is_the_coefficient_of_the_regression():
+    y = _bubble()
+    stat = _svadf_stat(y)
+    for tau in (5, 40, 99):
+        slope = np.polyfit(y[:tau], y[1 : tau + 1], 1)[0]
+        np.testing.assert_allclose(stat[tau - 1], tau * (slope - 1), rtol=1e-6)
+
+
+def test_datestamp_svadf_needs_the_data():
+    with pytest.raises(ValueError, match="needs the data"):
+        datestamp(_make_svadf_result(np.zeros(20)), option="svadf")
+
+
+def test_datestamp_svadf_detects_origination_and_collapse():
+    with pytest.warns(UserWarning, match="has not been peer reviewed"):
+        out = _svadf_from_data(_bubble(), min_duration=5)
     ep = out["x"][0]
-    zadj = 5
-    assert ep.start == 5 + zadj
-    assert ep.end == 10 + zadj
-    assert ep.ongoing is False
-    assert ep.duration == 5
+    assert 48 <= ep.start <= 55
+    assert ep.end == 70
+    assert ep.duration == ep.end - ep.start
+    assert not ep.ongoing
 
 
 def test_datestamp_svadf_ongoing_when_no_collapse():
-    result = _make_svadf_result([-1] * 5 + [3] * 15)
-    out = datestamp(result, option="svadf")
-    ep = out["x"][0]
-    assert ep.ongoing is True
+    ep = _svadf_from_data(_bubble(crash=False), min_duration=5)["x"][0]
+    assert ep.ongoing
     assert ep.end is None
 
 
 def test_datestamp_svadf_no_episode_when_never_exceeds_threshold():
-    result = _make_svadf_result([-5.0] * 20)
-    out = datestamp(result, option="svadf")
-    assert out == {}
+    assert _svadf_from_data(np.tile([0.0, 1.0], 50)) == {}
 
 
-def test_datestamp_svadf_collapse_never_before_origination():
-    """Structural invariant: the search for a collapse only starts after
-    the origination row, so End can never precede Start when both are
-    found -- checked across several synthetic badf paths."""
+def test_datestamp_svadf_collapse_starts_log_n_after_origination():
     rng = np.random.default_rng(3)
-    for _ in range(20):
-        badf = rng.normal(scale=2, size=30)
-        result = _make_svadf_result(badf, minw=20)
-        out = datestamp(result, option="svadf", min_duration=psy_ds(50))
-        if "x" in out:
-            ep = out["x"][0]
-            if not ep.ongoing:
-                assert ep.end is not None
-                assert ep.end > ep.start
+    found = 0
+    for _ in range(50):
+        out = _svadf_from_data(np.cumsum(rng.normal(size=100)))
+        if "x" in out and not out["x"][0].ongoing:
+            found += 1
+            assert out["x"][0].duration >= np.log(100)
+    assert found > 0
 
 
 def test_psy_ds_rule2_is_the_share_of_the_sample():
