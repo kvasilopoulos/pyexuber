@@ -232,7 +232,7 @@ def datestamp(
         raise ValueError("option must be 'gsadf', 'sadf' or 'svadf'")
     gate = check_settings(settings) == "recommended"
     if min_duration is None:
-        min_duration = 0 if gate and option != "svadf" else psy_ds(result.n)
+        min_duration = 0 if gate and option != "svadf" else int(psy_ds(result.n))
     if min_duration < 0:
         raise ValueError("min_duration must be non-negative")
 
