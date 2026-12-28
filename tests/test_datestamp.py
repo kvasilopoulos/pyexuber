@@ -146,6 +146,11 @@ def test_datestamp_svadf_detects_origination_and_collapse():
     assert not ep.ongoing
 
 
+def test_datestamp_svadf_minimum_duration_is_log_n_by_default():
+    assert _svadf_from_data(_bubble()).min_duration == psy_ds(len(_bubble()))
+    assert _svadf_from_data(_bubble(), min_duration=0).min_duration == 0
+
+
 def test_datestamp_svadf_ongoing_when_no_collapse():
     ep = _svadf_from_data(_bubble(crash=False), min_duration=5)["x"][0]
     assert ep.ongoing

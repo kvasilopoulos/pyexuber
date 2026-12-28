@@ -132,7 +132,7 @@ def _episodes(result, cv, df, names, x, sig_lvl, option, min_duration) -> dict[s
         above = np.where(d["tstat"].to_numpy() > d["crit"].to_numpy())[0]
         eps = []
         for s, e in _stamp(above):
-            if e - s < min_duration:
+            if e - s < (min_duration or 0):
                 continue
             ongoing = e >= len(pos)
             stop = n - 1 if ongoing else int(pos[e])
@@ -498,7 +498,7 @@ def autoplot_datestamp(
     cv: RadfCv | RadfSbCv | None = None,
     sig_lvl: int = 95,
     option: str = "gsadf",
-    min_duration: int = 0,
+    min_duration: int | None = None,
     nonrejected: bool = False,
     trunc: bool = True,
     *,

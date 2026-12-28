@@ -216,12 +216,11 @@ def datestamp(
     For `option="svadf"` the statistic, the thresholds and the gap of log(n)
     periods before the search for a collapse are those of Sarkar & Wells
     (2026). The rule does not control the share of series that get an episode
-    by chance. With the default `min_duration=0`, 38% of random walks of 100
-    observations and 46% of 300 observations get one. With
-    `min_duration=psy_ds(n)` the shares are 12% and 22%, so we suggest that
-    you set it. With daily data the authors
-    also ask for two calendar months above the origination threshold and one
-    month below the collapse threshold. The default imposes neither rule, and
+    by chance. The default `min_duration` of this option is `psy_ds(n)`, about
+    log(n) periods. With it 12% of random walks of 100 observations and 22% of
+    300 observations get one. With `min_duration=0` the shares are 38% and 46%.
+    With daily data the authors ask for two calendar months above the
+    origination threshold and one month below the collapse threshold.
     `min_duration` applies one length to both, so their version is not
     available.
 
@@ -233,7 +232,7 @@ def datestamp(
         raise ValueError("option must be 'gsadf', 'sadf' or 'svadf'")
     gate = check_settings(settings) == "recommended"
     if min_duration is None:
-        min_duration = 0 if gate or option == "svadf" else psy_ds(result.n)
+        min_duration = 0 if gate and option != "svadf" else psy_ds(result.n)
     if min_duration < 0:
         raise ValueError("min_duration must be non-negative")
 
