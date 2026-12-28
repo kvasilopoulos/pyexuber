@@ -28,7 +28,7 @@ from dataclasses import dataclass
 import numpy as np
 
 from exuber import _print as p
-from exuber._settings import check_settings, departure_note
+from exuber._notes import departure_note
 from exuber.cv import RadfCv
 from exuber.radf import RadfResult, psy_ds
 from exuber.radf_tt import TT_METHOD, _take_rows, _tt_rows
@@ -185,7 +185,7 @@ def datestamp(
     min_duration: int | None = None,
     sig_lvl: int = 95,
     option: str = "gsadf",
-    settings: str = "recommended",
+    require_rejection: bool = True,
 ) -> DatestampResult:
     """Date-stamp periods of explosive behaviour.
 
@@ -201,9 +201,9 @@ def datestamp(
 
     Phillips, Shi & Yu (2015) date every run of at least log(n) periods above
     the critical values, without asking that the overall test rejects.
-    `settings="paper"` does that (`min_duration` defaults to `psy_ds(n)`). The
-    default, `settings="recommended"`, asks for the rejection and has no
-    minimum duration (`min_duration=0`), and a note says so once per session.
+    `require_rejection=False, min_duration=psy_ds(n)` does that. The default,
+    `require_rejection=True`, asks for the rejection and has no minimum
+    duration (`min_duration=0`), and a note says so once per session.
     With neither rule 39% of random walks of 100 observations get an episode
     at the 5% level. The default gives 5.0% and the paper's rule 4.8%, and the
     default finds more bubbles (90% against 87% in the same simulation).
@@ -230,9 +230,8 @@ def datestamp(
     """
     if option not in ("gsadf", "sadf", "svadf"):
         raise ValueError("option must be 'gsadf', 'sadf' or 'svadf'")
-    gate = check_settings(settings) == "recommended"
     if min_duration is None:
-        min_duration = 0 if gate and option != "svadf" else int(psy_ds(result.n))
+        min_duration = int(psy_ds(result.n)) if option == "svadf" else 0
     if min_duration < 0:
         raise ValueError("min_duration must be non-negative")
 
@@ -244,13 +243,15 @@ def datestamp(
     if sig_lvl not in SIG_IDX:
         raise ValueError("sig_lvl must be one of 90, 95, 99")
     sidx = SIG_IDX[sig_lvl]
-    if gate:
+    if require_rejection:
         departure_note(
             "datestamp",
             "Phillips, Shi & Yu (2015)",
-            "It dates a series only if the overall test rejects, and sets no minimum duration.",
+            "It dates a series only if the overall test rejects, and by default sets no minimum "
+            "duration.",
             "In our simulations this has the same false-dating rate as their rule and finds "
             "more bubbles.",
+            "require_rejection=False, min_duration=psy_ds(n)",
         )
 
     if option == "gsadf":
@@ -266,7 +267,7 @@ def datestamp(
 
     out: dict[str, list[Episode]] = {}
     for j in range(nc):
-        if gate and tstat_overall[j] <= _cv_overall(cv_overall, j)[sidx]:
+        if require_rejection and tstat_overall[j] <= _cv_overall(cv_overall, j)[sidx]:
             continue  # the null is not rejected overall, so the series is not date-stamped
 
         series_tstat = tstat_seq[:, j]

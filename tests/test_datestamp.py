@@ -1,7 +1,7 @@
 import numpy as np
 import pytest
 
-from exuber import _settings
+from exuber import _notes
 from exuber.cv import RadfCv
 from exuber.datestamp import _svadf_stat, datestamp, svadf_threshold
 from exuber.radf import RadfResult, psy_ds
@@ -214,22 +214,20 @@ def test_datestamp_prints_like_r():
     assert repr(datestamp(result, cv, min_duration=99)) == ""  # R prints nothing
 
 
-def test_datestamp_paper_settings_have_no_gate_and_a_minimum_duration():
+def test_datestamp_without_the_overall_rejection():
     result, cv = _make_result_and_cv()
     result.gsadf[:] = 0.0  # the overall test does not reject
     assert datestamp(result, cv) == {}
-    paper = datestamp(result, cv, settings="paper")
-    assert paper.min_duration == psy_ds(result.n) == 3
+    # the rule of Phillips, Shi & Yu (2015)
+    paper = datestamp(result, cv, require_rejection=False, min_duration=psy_ds(result.n))
     assert [e.duration for e in paper["x"]] == [3]
-    assert len(datestamp(result, cv, settings="paper", min_duration=0)["x"]) == 2
-    with pytest.raises(ValueError, match="settings"):
-        datestamp(result, cv, settings="own")
+    assert len(datestamp(result, cv, require_rejection=False)["x"]) == 2
 
 
 def test_datestamp_notes_the_departure_once(capsys):
-    _settings._shown.clear()
+    _notes._shown.clear()
     result, cv = _make_result_and_cv()
-    datestamp(result, cv, settings="paper")
+    datestamp(result, cv, require_rejection=False)
     assert capsys.readouterr().err == ""
     datestamp(result, cv)
     datestamp(result, cv)

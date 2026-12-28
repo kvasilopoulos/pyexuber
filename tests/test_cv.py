@@ -213,14 +213,15 @@ def test_radf_sb_cv_type_fixed_matches_explicit_default():
 
 
 @pytest.mark.parametrize("lag", [0, 1])
-def test_radf_sb_cv_paper_settings(lag):
+def test_radf_sb_cv_version_of_the_paper(lag):
     """Appendix B of Pavlidis et al. (2016): a sieve of order `lag`, no centering."""
     data = np.cumsum(np.random.default_rng(5).normal(size=(80, 2)), axis=0)
-    paper = radf_sb_cv(data, lag=lag, nboot=40, seed=1, settings="paper")
+    paper = radf_sb_cv(data, lag=lag, nboot=40, seed=1, extra_lag=0, center=False)
     default = radf_sb_cv(data, lag=lag, nboot=40, seed=1)
-    assert paper.method == "Sieve Bootstrap (paper)"
     assert paper.bsadf_panel_cv.shape == default.bsadf_panel_cv.shape
     assert not np.allclose(paper.gsadf_panel_cv, default.gsadf_panel_cv)
+    with pytest.raises(ValueError, match="extra_lag"):
+        radf_sb_cv(data, extra_lag=-1)
 
 
 def test_radf_sb_distr_shapes():
