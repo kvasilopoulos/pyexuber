@@ -26,8 +26,9 @@ from exuber.radf import _to_2d_array, psy_minw, radf
 # -- Reverse-regression recovery dating (Phillips & Shi 2014) ---------------
 
 _RECOVERY_CAVEAT = (
-    "With min_duration=0, f_c follows the literal crossing rule and is biased "
-    "late by short noise runs; min_duration=psy_ds(n) removes most of the bias. "
+    "With min_duration=0, short noise runs can move f_c. If the collapse lasts "
+    "several periods, min_duration=psy_ds(n) gives a more accurate f_c; keep 0 "
+    "for a sudden crash. "
     "See radf_recovery()'s docstring."
 )
 
@@ -185,6 +186,12 @@ def radf_recovery(
     min_duration is the minimum duration L_T of Phillips & Shi (eq. 5-6).
     Runs of exceedances shorter than it are skipped. The default 0 applies
     eq. 8-9 literally, and psy_ds(n) gives the usual choice, log(T) rounded.
+    Keep 0 for a sudden crash, as the authors advise: it gives a short run in
+    reverse time, and in 2000 simulated series of 200 observations psy_ds(n)
+    lowers the share that is dated from 88% to 5%. Use psy_ds(n) when the
+    collapse lasts several periods. For a collapse over a tenth of the sample
+    it dates 91% of the series, against 92%, and lowers the mean absolute
+    error of f_c from 13.8 to 7.4 observations.
 
     Caveats (validation status 2026-12-03, numbers in
     docs/dating-and-root-inference.md): on synthetic collapse-then-recovery
