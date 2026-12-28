@@ -53,6 +53,10 @@ def lbi_test(data, sig_lvl: float = 95) -> LbiTestResult:
     `sig_lvl` (one-sided and right-tailed, so only positive bubbles are
     detected) may be any value in [50, 100), since the critical value is a
     closed-form normal quantile.
+
+    Settings of the authors. The default call is the test of Breitung &
+    Diegel (their eq. 5). For a series with a linear trend they remove the
+    mean of the first differences (Section 3.3), which is not available.
     """
     _assert_sig_lvl(sig_lvl, choices=None)
     x, columns = _to_2d_array(data)
@@ -122,7 +126,7 @@ class MonitorLbiResult:
 
 
 def monitor_lbi(
-    data, r_star: float = 0.5, c_bar: float = 2, sig_lvl: float = 95
+    data, r_star: float = 0.5, c_bar: float = 0, sig_lvl: float = 95
 ) -> MonitorLbiResult:
     """Breitung & Diegel (2025)'s sequential (constant-boundary) extension
     of lbi_test()'s LBI statistic, for monitoring a series in real time
@@ -132,9 +136,9 @@ def monitor_lbi(
     against a constant boundary, flagging the first breach.
 
     `c_bar` (their eq. 12, >= 0) exponentially up-weights later (more
-    bubble-like) monitoring observations. The default `2` is the value
-    that the authors suggest, and `0` is the flat-weight "mCUSUM"
-    variant. Critical values (`sig_lvl`, one of
+    bubble-like) monitoring observations. The default `0` is the
+    flat-weight "mCUSUM" variant, and `2` is the value that the authors
+    suggest for a retrospective test. Critical values (`sig_lvl`, one of
     90, 95, 97.5, 99 or 99.5, from Table 1 of Breitung & Diegel) are the same
     for every `c_bar`.
 
@@ -142,6 +146,16 @@ def monitor_lbi(
     Section 4.2: "the training set ... is used for estimating nuisance
     parameters such as sigma^2"), consistent with lbi_test()'s own
     training-free full-sample sigma_tilde^2 for the static case.
+
+    Settings of the authors. For real-time monitoring (Section 4.2) they use
+    either flat weights with the constant boundary, which is the default, or
+    the weights of `c_bar=2.1` with a boundary proportional to the weights
+    and a 5% critical value of 1.25, which is not available. `c_bar=2` with
+    the constant boundary is their retrospective detector, and its small
+    early weights delay the alarm in monitoring. With 200 observations, a
+    training window of 100 and a root of 1.03 from observation 130, 44% of
+    the series have an alarm by the end of the sample, against 41% for the
+    default. In the first 20 periods of the bubble it is 0.8% against 8.7%.
     """
     if c_bar < 0:
         raise ValueError("c_bar must be >= 0")
