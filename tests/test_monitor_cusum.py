@@ -17,6 +17,13 @@ def test_hb_cusum_finite_table_lookup():
     assert _hb_cusum_finite_q(90, 20, 10) == pytest.approx(2.02)
 
 
+def test_hb_cusum_finite_table_lookup_with_drift():
+    # Table 8(ii), as in exuber's tests/testthat/test-cusum.R.
+    assert _hb_cusum_finite_q(95, 100, 2, drift=True) == pytest.approx(1.45)
+    assert _hb_cusum_finite_q(99, 50, 10, drift=True) == pytest.approx(5.62)
+    assert _hb_cusum_finite_q(90, 20, 5, drift=True) == pytest.approx(1.60)
+
+
 def test_hb_cusum_finite_invalid_sig_lvl_raises():
     with pytest.raises(ValueError):
         _hb_cusum_finite_q(93, 50, 2)
@@ -56,6 +63,47 @@ def test_monitor_cusum_standard_matches_r():
         atol=1e-8,
     )
     assert np.isnan(res.alarm[0])
+
+
+def test_cusum_stat_path_drift_matches_brute_force():
+    # The recursive residuals of Homm & Breitung (p. 212, Section 4.4),
+    # recomputed with a loop per difference and per monitoring point.
+    rng = np.random.default_rng(2)
+    y = np.cumsum(0.3 + rng.normal(size=80))
+    t_star = 30
+    dy = np.diff(y)
+    w = np.zeros(len(dy))
+    for i in range(1, len(dy)):
+        w[i] = np.sqrt(i / (i + 1)) * (dy[i] - dy[:i].mean())
+    expected = [w[t_star - 1 : t].sum() / dy[:t].std(ddof=1) for t in range(t_star, len(y))]
+
+    res = monitor_cusum(y, r_star=t_star / len(y), drift=True)
+    assert res.t_star == t_star
+    np.testing.assert_allclose(res.stat[:, 0], expected, atol=1e-10)
+
+
+def test_monitor_cusum_drift_matches_r():
+    res = monitor_cusum(Y42, r_star=0.5, drift=True)
+    np.testing.assert_allclose(
+        res.stat[-5:, 0],
+        [4.7783574728, 5.4905357938, 5.9291585524, 5.0909028869, 4.0519553872],
+        atol=1e-8,
+    )
+    assert np.isnan(res.alarm[0])
+
+
+def test_monitor_cusum_drift_does_not_depend_on_the_drift():
+    rng = np.random.default_rng(3)
+    y = np.cumsum(rng.normal(size=120))
+    a = monitor_cusum(y, drift=True)
+    b = monitor_cusum(y + 0.5 * np.arange(1, 121), drift=True)
+    np.testing.assert_allclose(a.stat, b.stat, atol=1e-10)
+    assert "drift" in repr(b)
+    with pytest.raises(ValueError, match="type='standard'"):
+        monitor_cusum(y, type="kernel", drift=True)
+    # n = 24 snaps to 20, k = 5.
+    res = monitor_cusum(y, r_star=0.2, boundary="finite", drift=True)
+    assert res.b_alpha == pytest.approx(2.47)
 
 
 def test_monitor_cusum_finite_boundary_matches_r():

@@ -16,6 +16,7 @@
 
 ### New features
 
+- `monitor_cusum()` has a new argument `drift` for a series whose null model is a random walk with drift, as exuber's `monitor_cusum()` does. With `drift=True` the statistic cumulates the recursive residuals of the first differences and divides by their standard deviation around the mean, as Homm & Breitung (2012) propose, and `boundary="finite"` uses the constants of part ii of their Table 8. A linear trend then leaves the statistic unchanged. In exuber's simulations with 50 training and 150 monitoring periods and the finite constants at the 5% level, 5.3% of random walks raise a false alarm whatever their drift, while the default statistic raises one for 29.0% of walks with a drift of 0.1 and 95.7% with a drift of 0.3. The default is `drift=False`, so results do not change. The option is available for `type="standard"` only.
 - `rootstamp()` and `rootstamp_episodes()` have a new argument `intercept`, as exuber's `rootstamp()` does. With `intercept=True` the regression has an intercept, as Guo, Sun & Wang (2019) recommend, and the interval keeps its level when the episode has a drift. In exuber's rerun of their Table 1 (100 observations, 5% level), the test of the true root rejects in 5.3% to 5.7% of samples with an intercept, and without one in 5.5% of samples with no drift and up to 97.1% with a drift of one. The default is still `intercept=False`. `RootstampEst` has new fields `mu`, the fitted intercept, and `intercept`. `type="cauchy"` needs `intercept=False`.
 
 ### Bug fixes
