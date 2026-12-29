@@ -99,7 +99,9 @@ def _one_sided_kernel_spot_vol(dy: np.ndarray, h: int = 20, kernel: str = "gauss
     estimator, Astill, Harvey, Leybourne, Taylor & Zu (2023)'s eq. 6-7: a
     FIXED weight vector applied as a one-sided moving weighted average of
     squared first differences. AHLTZ's own convention: sigma2_j := 1 for
-    j <= h (the first h observations)."""
+    j <= h (the first h observations). monitor_cusum() requires T* > h, so
+    these filler values stay in the training window and never enter the
+    statistic, which would otherwise depend on the units of the data."""
     u = np.arange(h + 1) / h
     w = np.exp(-(u**2) / 2) if kernel == "gaussian" else (np.abs(u) <= 1).astype(float) / 2
     w = w / w.sum()
@@ -220,6 +222,12 @@ def monitor_cusum(
     x, columns = _to_2d_array(data)
     n, nc = x.shape
     t_star = _training_window(r_star, n)
+    if type == "kernel" and t_star <= h:
+        raise ValueError(
+            f"type='kernel' needs a training window longer than h ({h}) observations, "
+            "so that every monitored difference has a variance estimate. The training "
+            f"window has {t_star}. Increase r_star or decrease h."
+        )
 
     if boundary == "finite":
         b_alpha = _hb_cusum_finite_q(sig_lvl, t_star, n / t_star, drift)

@@ -156,3 +156,5 @@ def test_monitor_cusum_rejects_bad_args():
         monitor_cusum(Y42, type="bogus")
     with pytest.raises(ValueError):
         monitor_cusum(Y42, kernel="bogus")
+    with pytest.raises(ValueError, match="longer than h"):
+        monitor_cusum(Y42, r_star=0.25, type="kernel", h=20)
