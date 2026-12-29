@@ -37,6 +37,8 @@ def sim_psy1(
     """
     te = te if te is not None else 0.4 * n
     tf = tf if tf is not None else 0.15 * n + te
+    # [T r_e] and [T r_f]: whole observations, so that the collapse at tf + 1 happens
+    te, tf = math.floor(te), math.floor(tf)
     rng = np.random.default_rng(seed)
     delta = 1 + c * n ** (-alpha)
 
@@ -64,7 +66,7 @@ def sim_psy1(
         elif te <= t <= tf:
             y[i] = delta_t * y[i - 1] + eps[i - 1] + shift_at[i]
         elif t == tf + 1:
-            y[i] = y[int(te) - 1] + eps[i - 1] + shift_at[i]
+            y[i] = y[te - 1] + eps[i - 1] + shift_at[i]
         else:
             y[i] = y[i - 1] + eps[i - 1] + shift_at[i]
     return y
@@ -86,6 +88,8 @@ def sim_psy2(
     tf1 = tf1 if tf1 is not None else 0.2 * n + te1
     te2 = te2 if te2 is not None else 0.6 * n
     tf2 = tf2 if tf2 is not None else 0.1 * n + te2
+    # [T r] dates: whole observations, so that the collapses at tf1 + 1 and tf2 + 1 happen
+    te1, tf1, te2, tf2 = (math.floor(d) for d in (te1, tf1, te2, tf2))
     rng = np.random.default_rng(seed)
     delta = 1 + c * n ** (-alpha)
 
@@ -98,13 +102,13 @@ def sim_psy2(
         elif te1 <= t <= tf1:
             y[i] = delta * y[i - 1] + rng.normal(scale=sigma)
         elif t == tf1 + 1:
-            y[i] = y[int(te1) - 1] + rng.normal(scale=sigma)
+            y[i] = y[te1 - 1] + rng.normal(scale=sigma)
         elif tf1 + 1 < t < te2:
             y[i] = y[i - 1] + rng.normal(scale=sigma)
         elif te2 <= t <= tf2:
             y[i] = delta * y[i - 1] + rng.normal(scale=sigma)
         elif t == tf2 + 1:
-            y[i] = y[int(te2) - 1] + rng.normal(scale=sigma)
+            y[i] = y[te2 - 1] + rng.normal(scale=sigma)
         else:
             y[i] = y[i - 1] + rng.normal(scale=sigma)
     return y

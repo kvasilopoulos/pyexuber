@@ -1,8 +1,8 @@
 """Regression tests for the regime-switching branch logic in sim.py,
 verified against R by feeding both implementations an identical fixed
 shock sequence (bypassing RNG differences -- see the conversation history
-for the R-side check). Covers integer and non-integer te/tf/tr boundaries,
-including R's array-index truncation behavior at y[te]."""
+for the R-side check). Covers integer and non-integer te/tf/tr boundaries;
+sim_psy1() floors fractional dates to whole observations, as R does."""
 
 import numpy as np
 import pytest
@@ -17,21 +17,9 @@ _N = 37
 
 
 def _sim_psy1_fixed(n, te, tf, c=1.0, alpha=0.6):
-    delta = 1 + c * n ** (-alpha)
-    y = np.empty(n)
-    y[0] = 100.0
-    for t in range(2, n + 1):
-        i = t - 1
-        s = _SHOCKS[t - 1]
-        if t < te:
-            y[i] = y[i - 1] + s
-        elif te <= t <= tf:
-            y[i] = delta * y[i - 1] + s
-        elif t == tf + 1:
-            y[i] = y[int(te) - 1] + s
-        else:
-            y[i] = y[i - 1] + s
-    return y
+    from exuber.sim import sim_psy1
+
+    return sim_psy1(n, te=te, tf=tf, c=c, alpha=alpha, e=np.array(_SHOCKS[1:n]))
 
 
 def _sim_ps1_fixed(n, te, tf, tr, c=1.0, c1=1.0, c2=1.0, eta=0.6, alpha=0.6, beta=0.5):
@@ -55,17 +43,31 @@ def _sim_ps1_fixed(n, te, tf, tr, c=1.0, c1=1.0, c2=1.0, eta=0.6, alpha=0.6, bet
 
 
 def test_sim_psy1_matches_r_shared_prefix():
-    # Both te/tf pairs below share the same bubble onset and haven't
-    # collapsed by t=20 (R, 1-indexed) either way -- same value expected.
-    for te, tf in [(15, 20), (14.6, 20.3)]:
+    # Fractional dates are floored to whole observations, as in R, so both
+    # te/tf pairs below give the same path.
+    for te, tf in [(15, 20), (15.6, 20.3)]:
         y = _sim_psy1_fixed(_N, te, tf)
         assert y[0] == 100.0
         assert y[19] == pytest.approx(198.18085)  # R position 20 -> y[19]
+        assert y[20] == pytest.approx(114.6314)  # collapse at floor(tf) + 1
 
 
 def test_sim_psy1_noninteger_boundary_matches_r():
+    # te = 14.6, tf = 20.3 act as te = 14, tf = 20: collapse at R position 21
     y = _sim_psy1_fixed(_N, te=14.6, tf=20.3)
-    assert y[20] == pytest.approx(199.09985)  # R position 21 -> y[20]
+    assert y[19] == pytest.approx(220.8548898)
+    assert y[20] == pytest.approx(113.7602429)  # R position 21 -> y[20]
+
+
+def test_sim_psy2_collapses_at_fractional_default_dates():
+    from exuber.sim import sim_psy2
+
+    # n = 153: te1 = 30.6, tf1 = 61.2, te2 = 91.8, tf2 = 107.1
+    y = sim_psy2(153, sigma=0)
+    assert y[61] == pytest.approx(y[29])  # R positions 62 and 30
+    assert y[61] < y[60]
+    assert y[107] == pytest.approx(y[90])  # R positions 108 and 91
+    assert y[107] < y[106]
 
 
 def test_sim_psy1_full_sequence_matches_r():
