@@ -266,6 +266,15 @@ def test_sim_blan_rotermann_wilfling_matches_r(monkeypatch):
     np.testing.assert_allclose(b, expected, atol=1e-6)
 
 
+def test_sim_blan_needs_positive_sigma_and_b0():
+    from exuber.sim import sim_blan
+
+    with pytest.raises(ValueError, match="sigma"):
+        sim_blan(100, sigma=0, seed=1)
+    with pytest.raises(ValueError, match="b0"):
+        sim_blan(100, b0=0, seed=1)
+
+
 def test_sim_psy1_e_and_shifts_and_coef_noise():
     from exuber.sim import sim_psy1
 

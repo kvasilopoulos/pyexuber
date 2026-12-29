@@ -218,6 +218,10 @@ def sim_blan(
     (`delta`, `rw_sigma` are only used by that variant)."""
     if type not in ("blanchard", "rotermann_wilfling"):
         raise ValueError('type must be "blanchard" or "rotermann_wilfling"')
+    if not (sigma > 0):
+        raise ValueError("sigma must be > 0")
+    if not (b0 > 0):
+        raise ValueError("b0 must be > 0")
     rng = np.random.default_rng(seed)
     b = np.empty(n)
     b[0] = b0
