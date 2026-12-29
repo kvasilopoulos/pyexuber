@@ -21,7 +21,7 @@ import numpy as np
 import pytest
 
 from exuber._kernel_vol import kernel_spot_vol
-from exuber.radf_kp import kernel_purge, radf_kp
+from exuber.radf_kp import _kp_weights, kernel_purge, radf_kp, radf_kp_cv, radf_kp_union
 
 # set.seed(7); y <- round(cumsum(rnorm(40)), 8)
 Y_VEC = np.array(
@@ -87,3 +87,98 @@ def test_radf_kp_matches_r():
     assert res.adf[0] == pytest.approx(R_KP_ADF, abs=1e-4)
     assert res.sadf[0] == pytest.approx(R_KP_SADF, abs=1e-4)
     assert res.gsadf[0] == pytest.approx(R_KP_GSADF, abs=1e-4)
+
+
+# radf_kp(Y_VEC, minw = 10, intercept = FALSE) in R.
+R_KP0_STATS = [-0.6838533897, 0.2964011301, 1.5554527264]  # adf, sadf, gsadf
+R_KP0_BADF_TAIL = [-0.7125242877, -0.7415089846, -0.6838533897]
+R_KP0_BSADF_TAIL = [-0.3817531961, -0.4181024481, -0.3460032404]
+
+
+def test_radf_kp_no_intercept_matches_r():
+    res = radf_kp(Y_VEC, minw=MINW, intercept=False)
+    assert res.n == 40
+    assert res.badf.shape == (30, 1)
+    np.testing.assert_allclose([res.adf[0], res.sadf[0], res.gsadf[0]], R_KP0_STATS, atol=1e-8)
+    np.testing.assert_allclose(res.badf[-3:, 0], R_KP0_BADF_TAIL, atol=1e-8)
+    np.testing.assert_allclose(res.bsadf[-3:, 0], R_KP0_BSADF_TAIL, atol=1e-8)
+    with pytest.raises(TypeError):
+        radf_kp(Y_VEC, intercept=None)
+
+
+def test_radf_kp_no_intercept_matches_brute_force():
+    # The no-intercept DF t-statistic of the paper on the raw purged series,
+    # window by window, as in exuber's tests/testthat/test-kp.R.
+    rng = np.random.default_rng(5)
+    y = np.cumsum(rng.normal(size=40))
+    z = np.concatenate(([0.0], kernel_purge(y)))
+
+    def tstat(a: int, b: int) -> float:  # window z[a..b], 0-indexed
+        xlag, dx = z[a:b], np.diff(z[a : b + 1])
+        beta = xlag @ dx / (xlag @ xlag)
+        resid = dx - beta * xlag
+        return beta / np.sqrt(resid @ resid / (len(dx) - 1) / (xlag @ xlag))
+
+    ends = range(8, len(z))
+    res = radf_kp(y, minw=8, intercept=False)
+    np.testing.assert_allclose(res.badf[:, 0], [tstat(0, b) for b in ends], atol=1e-10)
+    np.testing.assert_allclose(
+        res.bsadf[:, 0], [max(tstat(a, b) for a in range(b - 7)) for b in ends], atol=1e-10
+    )
+
+
+def test_radf_kp_cv():
+    from exuber.cv import radf_mc_cv
+    from exuber.datestamp import datestamp
+
+    np.testing.assert_allclose(
+        radf_kp_cv(60, nrep=50, seed=1).gsadf_cv, radf_mc_cv(60, nrep=50, seed=1).gsadf_cv
+    )
+    res = radf_kp(Y_VEC, minw=MINW, intercept=False)
+    cv = radf_kp_cv(res.n, minw=MINW, nrep=100, intercept=False, seed=1)
+    assert cv.method == "Kernel-Purged MC"
+    assert cv.bsadf_cv.shape[0] == res.bsadf.shape[0]
+    datestamp(res, cv)
+
+
+def test_kp_weights_reproduce_kernel_spot_vol():
+    rng = np.random.default_rng(3)
+    y = np.cumsum(rng.normal(size=61))
+    for kernel in ("gaussian", "uniform"):
+        for h in (0.1 * 60 ** (-0.25), 0.002):
+            w = _kp_weights(60, kernel, h)
+            sigma2, _ = kernel_spot_vol(y, kernel=kernel, h=h)
+            np.testing.assert_allclose(w @ np.diff(y)[1:] ** 2, sigma2, rtol=1e-12)
+
+
+def test_kp_weights_match_r():
+    # exuber:::kp_weights(39L, "gaussian", 0.1 * 39^(-0.25))[c(1, 20, 39), c(1, 19, 38)]
+    w = _kp_weights(39, "gaussian", 0.1 * 39 ** (-0.25))
+    np.testing.assert_allclose(
+        w[np.ix_([0, 19, 38], [0, 18, 37])],
+        [[0.559364976719, 0, 0], [0, 0.255629876701, 0], [0, 0, 0.407173931498]],
+        atol=1e-12,
+    )
+
+
+def test_radf_kp_union_combines_its_statistics():
+    u = radf_kp_union(Y_VEC, minw=MINW, nrep=50, seed=1)
+    # The observed statistics are deterministic: R gives 0.8288627249 and 1.5554527264.
+    assert u.psy[0] == pytest.approx(R_KP_GSADF, abs=1e-8)
+    assert u.psy_star[0] == pytest.approx(R_KP0_STATS[2], abs=1e-8)
+    assert u.ratio == pytest.approx(u.psy_star_cv[1] / u.psy_cv[1])
+    np.testing.assert_allclose(u.upsy, np.maximum(u.ratio * u.psy, u.psy_star))
+    again = radf_kp_union(Y_VEC, minw=MINW, nrep=50, seed=1)
+    np.testing.assert_array_equal(u.upsy_cv, again.upsy_cv)
+    assert "radf_kp_union" in repr(u)
+    with pytest.raises(ValueError):
+        radf_kp_union(Y_VEC, minw=38)
+
+
+def test_radf_kp_union_reproduces_table_i_at_t_200():
+    # Table I of Harvey, Leybourne, Taylor & Zu (2024), T = 200, 10/5/1%.
+    y = np.cumsum(np.random.default_rng(0).normal(size=200))
+    u = radf_kp_union(y, minw=20, nrep=1000, seed=42)
+    np.testing.assert_allclose(u.psy_cv, [1.608, 1.789, 2.140], atol=0.1)
+    np.testing.assert_allclose(u.psy_star_cv, [3.226, 3.595, 4.330], atol=0.1 * 4.33)
+    np.testing.assert_allclose(u.upsy_cv, [3.468, 3.804, 4.589], atol=0.1 * 4.589)

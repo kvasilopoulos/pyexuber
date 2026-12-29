@@ -85,7 +85,8 @@ Not re-exported here: the sim_*() DGP simulators of exuber.sim. They remain
 fully usable through `from exuber.sim import sim_psy1` and similar imports,
 but they are not part of the top-level `exuber` namespace. The same holds for
 the volatility-robust tests, each imported from its own module:
-radf_tt() and radf_tt_cv() (radf_tt.py), radf_kp() (radf_kp.py), radf_sbz(),
+radf_tt() and radf_tt_cv() (radf_tt.py), radf_kp(), radf_kp_cv() and
+radf_kp_union() (radf_kp.py), radf_sbz(),
 radf_sbz_cv() and radf_sbz_union() (radf_sbz.py), radf_sign(), radf_sign_cv(),
 radf_sign_dm() and radf_sign_dm_cv() (radf_sign.py), ssu_test() (ssu_test.py)
 and cusum_test() (cusum_test.py). The SV-ADF dating rule is
