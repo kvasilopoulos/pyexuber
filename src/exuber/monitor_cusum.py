@@ -94,42 +94,58 @@ def _cusum_stat_path(
     return s_t, boundary_t
 
 
-def _one_sided_kernel_spot_vol(dy: np.ndarray, h: int = 20, kernel: str = "gaussian") -> np.ndarray:
+def _one_sided_kernel_spot_vol(dy: np.ndarray, bw: int, kernel: str = "gaussian") -> np.ndarray:
     """One-sided (backward-looking) Nadaraya-Watson kernel spot-variance
-    estimator, Astill, Harvey, Leybourne, Taylor & Zu (2023)'s eq. 6-7: a
-    FIXED weight vector applied as a one-sided moving weighted average of
-    squared first differences. AHLTZ's own convention: sigma2_j := 1 for
-    j <= h (the first h observations). monitor_cusum() requires T* > h, so
-    these filler values stay in the training window and never enter the
-    statistic, which would otherwise depend on the units of the data."""
-    u = np.arange(h + 1) / h
-    w = np.exp(-(u**2) / 2) if kernel == "gaussian" else (np.abs(u) <= 1).astype(float) / 2
-    w = w / w.sum()
-    dy2 = dy**2
-    sigma2 = np.full(len(dy), np.nan)
-    for j in range(len(dy)):
-        if j < h:
-            sigma2[j] = 1.0
-        else:
-            sigma2[j] = np.dot(w, dy2[j - h : j + 1][::-1])
+    estimator of Astill, Harvey, Leybourne, Taylor & Zu (2023), eq. 7, for one
+    bandwidth bw (N in the paper): sigma2_j = sum_{s=0}^{N} w_s * dy_{j-s}^2.
+    Their Assumption 3 sets K(0) = K(1) = 0 (Remark 4), so the current
+    difference and the one N lags back get no weight. The kernels are the
+    truncated Gaussian and the rectangular kernel with their boundary values
+    set to 0 (Section 2.3). NaN for the first bw differences."""
+    u = np.arange(bw + 1) / bw
+    w = np.exp(-(u**2) / 2) if kernel == "gaussian" else np.ones(bw + 1)
+    w[[0, bw]] = 0.0
+    sigma2 = np.convolve(dy**2, w / w.sum())[: len(dy)]
+    sigma2[:bw] = np.nan
     return sigma2
+
+
+def _cusumv_spot_vol(dy: np.ndarray, h: int, kernel: str) -> tuple[np.ndarray, np.ndarray]:
+    """The bandwidth of AHLTZ's eq. 9. At each j it takes the N in 2..h that
+    minimises the local cross-validation criterion, the mean of
+    (sigma2_{i,N} - dy_i^2)^2 over the last h differences (ties go to the
+    smaller N), and returns the estimate with that N and the N itself. The
+    criterion is a leave-one-out error because K(0) = 0 keeps dy_i out of
+    sigma2_{i,N}. NaN until the criterion has h values for every N, that is
+    for the first 2h - 1 differences."""
+    n_grid = np.arange(2, h + 1)
+    sig2 = np.column_stack([_one_sided_kernel_spot_vol(dy, bw, kernel) for bw in n_grid])
+    err = (sig2 - (dy**2)[:, None]) ** 2
+    cs = np.cumsum(np.vstack([np.zeros(len(n_grid)), np.nan_to_num(err)]), axis=0)
+    cv = (cs[h:] - cs[:-h]) / h  # cv[k] is the mean over differences k..k+h-1
+    sigma2 = np.full(len(dy), np.nan)
+    bw = np.full(len(dy), np.nan)
+    rows = np.arange(2 * h - 1, len(dy))
+    pick = np.argmin(cv[rows - h + 1], axis=1)
+    sigma2[rows] = sig2[rows, pick]
+    bw[rows] = n_grid[pick]
+    return sigma2, bw
 
 
 def _cusum_stat_path_kernel(
     y: np.ndarray, t_star: int, b_alpha: float, h: int, kernel: str
 ) -> tuple[np.ndarray, np.ndarray]:
     """AHLTZ's modified (volatility-robust) CUSUM statistic, eq. 6: each
-    first difference standardized by its own one-sided kernel
-    spot-variance estimate before cumulating. Reuses cusum_stat_path()'s
-    boundary formula unchanged (their Corollary 1)."""
+    first difference standardized by its own one-sided kernel spot-variance
+    estimate, with the bandwidth cross-validated at its date, before
+    cumulating. Reuses cusum_stat_path()'s boundary formula unchanged (their
+    Corollary 1)."""
     n = len(y)
     dy = np.diff(y)
-    sigma2_dy = _one_sided_kernel_spot_vol(dy, h=h, kernel=kernel)
-    weighted = dy / np.sqrt(sigma2_dy)
-    cs = np.concatenate(([0.0], np.cumsum(weighted)))
+    weighted = dy / np.sqrt(_cusumv_spot_vol(dy, h, kernel)[0])
 
     t_idx = np.arange(t_star, n)
-    sv_t = cs[t_idx] - cs[t_star - 1]
+    sv_t = np.cumsum(weighted[t_star - 1 :])
     c_t = np.sqrt(b_alpha + np.log((t_idx + 1) / t_star))
     boundary_t = c_t * np.sqrt(t_idx + 1)
     return sv_t, boundary_t
@@ -182,8 +198,11 @@ def monitor_cusum(
     `type = "kernel"` uses Astill, Harvey, Leybourne, Taylor & Zu (2023)'s
     volatility-robust "CUSUMV" modification: each first difference is
     standardized by its own one-sided kernel spot-variance estimate (their
-    eq. 6-7, bandwidth `h`, default 20) instead of a single running variance,
-    before cumulating. Their
+    eq. 6-7) instead of a single running variance, before cumulating. The
+    estimate leaves the current difference out, and its bandwidth is chosen
+    at each date by cross-validation over the last `h` differences (their
+    eq. 9, `h=20` as they recommend). The training window needs at least
+    2 * h observations. Their
     Corollary 1 establishes the same boundary function still controls the
     false-alarm rate under time-varying volatility.
 
@@ -203,11 +222,11 @@ def monitor_cusum(
     then leaves the statistic unchanged. `boundary="finite"` reads part ii
     of their Table 8, and the asymptotic constant is the same in both cases.
     Only `type="standard"` has this option.
-    Astill et al. choose the bandwidth at each date by local
-    cross-validation (the value 20 that they recommend is the length of the
-    cross-validation window) and leave the current observation out of the
-    variance. Here `h` is fixed and the current observation is included, so
-    their version is not available.
+
+    In their simulations Astill et al. replace 4.6 with 0.147 for the
+    standard statistic and 0.177 for the kernel one. These values give a
+    false-alarm rate of 10% by the 22nd of 36 monitoring periods after 219
+    training periods, so pass them as `b_alpha` only for the same design.
     """
     if kernel not in ("gaussian", "uniform"):
         raise ValueError("kernel must be 'gaussian' or 'uniform'")
@@ -222,12 +241,17 @@ def monitor_cusum(
     x, columns = _to_2d_array(data)
     n, nc = x.shape
     t_star = _training_window(r_star, n)
-    if type == "kernel" and t_star <= h:
-        raise ValueError(
-            f"type='kernel' needs a training window longer than h ({h}) observations, "
-            "so that every monitored difference has a variance estimate. The training "
-            f"window has {t_star}. Increase r_star or decrease h."
-        )
+    if type == "kernel":
+        if int(h) != h or h < 2:
+            raise ValueError("h must be a whole number of at least 2")
+        h = int(h)
+        if t_star < 2 * h:
+            raise ValueError(
+                f"type='kernel' needs a training window of at least 2 * h ({2 * h}) "
+                "observations, so that every monitored difference has a cross-validated "
+                f"variance estimate. The training window has {t_star}. Increase r_star "
+                "or decrease h."
+            )
 
     if boundary == "finite":
         b_alpha = _hb_cusum_finite_q(sig_lvl, t_star, n / t_star, drift)

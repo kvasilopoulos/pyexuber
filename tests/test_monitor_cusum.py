@@ -7,7 +7,12 @@ import numpy as np
 import pytest
 from test_monitor import Y42
 
-from exuber.monitor_cusum import _hb_cusum_finite_q, _one_sided_kernel_spot_vol, monitor_cusum
+from exuber.monitor_cusum import (
+    _cusumv_spot_vol,
+    _hb_cusum_finite_q,
+    _one_sided_kernel_spot_vol,
+    monitor_cusum,
+)
 
 
 def test_hb_cusum_finite_table_lookup():
@@ -120,24 +125,43 @@ def test_monitor_cusum_kernel_matches_r():
     res = monitor_cusum(Y42, r_star=0.5, type="kernel", h=20, kernel="gaussian")
     np.testing.assert_allclose(
         res.stat[-5:, 0],
-        [4.2409795835, 5.0516103362, 5.5494862292, 4.607070108, 3.2258025215],
+        [3.6106940066, 4.5703399658, 5.1419655824, 4.0068639811, 2.5483222401],
         atol=1e-8,
     )
     assert np.isnan(res.alarm[0])
 
 
-def test_one_sided_kernel_spot_vol_is_causal_and_starts_at_one():
-    # AHLTZ's own convention: sigma2_j := 1 for j <= h.
+def test_one_sided_kernel_spot_vol_leaves_out_the_current_difference():
+    # AHLTZ Assumption 3: K(0) = K(1) = 0, so only lags 1..N-1 get weight.
     rng = np.random.default_rng(0)
     dy = rng.normal(size=50)
-    sigma2 = _one_sided_kernel_spot_vol(dy, h=20)
-    np.testing.assert_allclose(sigma2[:20], 1.0)
-    # Only depends on current + past lags: perturbing a future value must
-    # not change an earlier spot-variance estimate.
+    bw = 10
+    sigma2 = _one_sided_kernel_spot_vol(dy, bw)
+    assert np.all(np.isnan(sigma2[:bw]))
+    k = np.exp(-((np.arange(1, bw) / bw) ** 2) / 2)
+    brute = [np.sum(k * dy[j - np.arange(1, bw)] ** 2) / k.sum() for j in range(bw, 50)]
+    np.testing.assert_allclose(sigma2[bw:], brute, rtol=1e-12)
     dy2 = dy.copy()
     dy2[30] += 100.0
-    sigma2_2 = _one_sided_kernel_spot_vol(dy2, h=20)
-    np.testing.assert_allclose(sigma2[:30], sigma2_2[:30])
+    sigma2_2 = _one_sided_kernel_spot_vol(dy2, bw)
+    np.testing.assert_allclose(sigma2[:31], sigma2_2[:31])
+
+
+def test_cusumv_spot_vol_minimises_the_local_cross_validation_criterion():
+    rng = np.random.default_rng(1)
+    dy = rng.normal(size=120) * np.repeat([1.0, 3.0], 60)
+    h = 8
+    sigma2, bw = _cusumv_spot_vol(dy, h, "gaussian")
+    assert np.all(np.isnan(sigma2[: 2 * h - 1]))
+    s2 = {n: _one_sided_kernel_spot_vol(dy, n) for n in range(2, h + 1)}
+    for j in range(2 * h - 1, 120):
+        cv = [
+            np.mean((s2[n][j - h + 1 : j + 1] - dy[j - h + 1 : j + 1] ** 2) ** 2)
+            for n in range(2, h + 1)
+        ]
+        n_best = 2 + int(np.argmin(cv))
+        assert bw[j] == n_best
+        assert sigma2[j] == pytest.approx(s2[n_best][j], rel=1e-12)
 
 
 def test_monitor_cusum_alarm_never_before_t_star():
@@ -156,5 +180,7 @@ def test_monitor_cusum_rejects_bad_args():
         monitor_cusum(Y42, type="bogus")
     with pytest.raises(ValueError):
         monitor_cusum(Y42, kernel="bogus")
-    with pytest.raises(ValueError, match="longer than h"):
+    with pytest.raises(ValueError, match=r"at least 2 \* h"):
         monitor_cusum(Y42, r_star=0.25, type="kernel", h=20)
+    with pytest.raises(ValueError, match="at least 2"):
+        monitor_cusum(Y42, r_star=0.5, type="kernel", h=1)
