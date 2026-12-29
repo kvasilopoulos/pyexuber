@@ -71,6 +71,9 @@ def test_radf_common_cv_shape_and_n_field():
     assert cv.gsadf_cv.shape == (3,)
     n_minw = 50 - cv.minw
     assert cv.bsadf_cv.shape == (n_minw, 3)
+    # The bsadf cv at a date is the SADF cv of the sample up to it (PSY 2015,
+    # eq. 7-8), so at the last date it equals sadf_cv.
+    np.testing.assert_allclose(cv.bsadf_cv[-1], cv.sadf_cv)
     for arr in (cv.adf_cv, cv.sadf_cv, cv.gsadf_cv):
         assert np.all(np.diff(arr) >= 0)
 

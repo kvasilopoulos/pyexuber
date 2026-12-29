@@ -139,17 +139,15 @@ def radf_common_cv(
     adf = res[n_minw]
     sadf = res[n_minw + 1]
     gsadf = res[n_minw + 2]
-    bsadf = res[n_minw + 3 :]
+    badf = res[:n_minw]
 
     adf_cv = np.quantile(adf, PCNT)
     sadf_cv = np.quantile(sadf, PCNT)
     gsadf_cv = np.quantile(gsadf, PCNT)
-    # This matches R's apply(bsadf_mat, 2, cummax) |> apply(1, quantile). We
-    # take the cummax of the simulated bsadf path of each replication and
-    # then the quantiles across replications. radf_mc_cv() builds its values
-    # differently, taking the cummax of badf. We port the construction of
-    # the R source for this function.
-    bsadf_cv = np.quantile(np.maximum.accumulate(bsadf, axis=0), PCNT, axis=1).T
+    # As in Phillips, Shi & Yu (2015, eq. 7-8) and radf_mc_cv(), the critical
+    # value of bsadf at each date is that of the SADF statistic for the
+    # observations up to that date, the running maximum of badf.
+    bsadf_cv = np.quantile(np.maximum.accumulate(badf, axis=0), PCNT, axis=1).T
     asy_adf_crit = np.array([-0.44, -0.08, 0.6])
     badf_cv = np.tile(asy_adf_crit, (n_minw, 1))
 
