@@ -104,6 +104,21 @@ def test_sim_functions_run_and_have_right_shape():
         assert np.all(np.isfinite(y))
 
 
+def test_sim_div_log_returns_levels():
+    from exuber.sim import sim_div
+
+    # West (1988, p. 53): the log dividend has drift 0.013 and variance 0.016
+    d = sim_div(5000, log=True, output="d", seed=1)
+    pf = sim_div(5000, log=True, seed=1)
+    g = np.exp(0.013 + 0.016 / 2) - 1
+    assert d[0] == pytest.approx(1.3 * np.exp(0.013))
+    assert np.var(np.diff(np.log(d))) == pytest.approx(0.016, rel=0.1)
+    assert np.all(pf > 0)
+    np.testing.assert_allclose(pf, (1 + g) / (0.05 - g) * d)
+    with pytest.raises(ValueError, match="growth rate"):
+        sim_div(100, log=True, r=0.02)
+
+
 # -- Innovation generators: formula checks against R, bypassing RNG --------
 #
 # set.seed(1); eps10 <- rnorm(10) in R gives the fixed pool below. _FakeRNG

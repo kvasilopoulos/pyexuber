@@ -293,16 +293,28 @@ def sim_div(
     output: str = "pf",
     seed: int | None = None,
 ) -> np.ndarray:
-    """Simulate (log) dividends from a random walk with drift (West 1988)."""
+    """Simulate dividends and their fundamental price (West 1988, p. 53).
+
+    Dividends follow a random walk with drift, or with `log=True` their
+    logarithm does. Both outputs are in levels. With `log=True` the price is
+    finite only when `r` exceeds the growth rate of dividends,
+    `exp(mu + sigma**2 / 2) - 1`, and a ValueError is raised otherwise."""
     initval = 1.3
     if mu is None:
         mu = 0.013 if log else 0.0373
     if sigma is None:
-        sigma = np.sqrt(0.16) if log else np.sqrt(0.1574)
+        sigma = np.sqrt(0.016) if log else np.sqrt(0.1574)
     if output not in ("pf", "d"):
         raise ValueError("output must be 'pf' or 'd'")
+    g = np.exp(mu + sigma**2 / 2) - 1
+    if log and output == "pf" and r <= g:
+        raise ValueError(f"r must be greater than the growth rate of dividends, {g:.3g}")
 
     rng = np.random.default_rng(seed)
+    if log:
+        d = initval * np.exp(np.cumsum(mu + np.append(0.0, rng.normal(0, sigma, size=n - 1))))
+        return (1 + g) / (r - g) * d if output == "pf" else d
+
     # R: x <- mu + c(initval, rnorm(n-1, 0, sigma)); mu is added elementwise,
     # including to initval. filter(x, c(1), init=1.3, method="recursive"):
     # d[0] = x[0] + init, d[t] = x[t] + d[t-1].
@@ -313,12 +325,7 @@ def sim_div(
     for t in range(1, n):
         d[t] = x[t] + d[t - 1]
 
-    if log:
-        g = np.exp(mu + sigma**2 / 2) - 1
-        pf = (1 + g) * d / (r - g)
-    else:
-        pf = mu * (1 + r) * r ** (-2) + d / r
-
+    pf = mu * (1 + r) * r ** (-2) + d / r
     return pf if output == "pf" else d
 
 
